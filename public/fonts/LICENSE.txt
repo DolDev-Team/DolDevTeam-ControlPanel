@@ -1,0 +1,6 @@
+Inter (Copyright The Inter Project Authors, https://github.com/rsms/inter) and
+Playfair Display (Copyright The Playfair Display Project Authors,
+https://github.com/clauseggers/Playfair-Display) are licensed under the SIL Open
+Font License, Version 1.1: https://openfontlicense.org/open-font-license-official-text/
+
+The files here are the unmodified woff2 subsets served by Google Fonts.

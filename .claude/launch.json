@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "control-panel-local",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["run", "dev:local", "--port", "3100"],
+      "port": 3100
+    },
+    {
+      "name": "control-panel-built",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["run", "dev:local", "start", "--port", "3100"],
+      "port": 3100
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Soft Blue design tokens (Dol Dev Team).
+ * Brand #00AAFF is for fills, icons and accents; small text and links on a
+ * light background use the deep blue #00246F for contrast. Buttons filled
+ * with #00AAFF carry #00246F text (5.5:1), never small white text.
+ */
+@layer base {
+  :root {
+    --background: #f0f9ff;
+    --background-alt: #e5f5ff;
+    --surface: #ffffff;
+    --foreground: #141b34;
+
+    --brand: #00aaff;
+    --brand-hover: #33bbff;
+    --brand-deep: #00246f;
+
+    --muted: #e5f5ff;
+    --muted-foreground: #52627a;
+
+    --popover: #ffffff;
+    --popover-foreground: #141b34;
+
+    --card: #ffffff;
+    --card-foreground: #141b34;
+
+    --border: #cce7f5;
+    --input: #cce7f5;
+
+    --primary: #00aaff;
+    --primary-foreground: #00246f;
+
+    --secondary: #e5f5ff;
+    --secondary-foreground: #141b34;
+
+    --accent: #dff3ff;
+    --accent-foreground: #00246f;
+
+    --destructive: #c62828;
+    --destructive-foreground: #ffffff;
+
+    --ring: #00246f;
+
+    --radius: 1.25rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  html,
+  body {
+    @apply bg-background text-foreground;
+    min-height: 100%;
+  }
+
+  body {
+    @apply font-sans antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--brand-deep);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer base {
+  html {
+    overflow-wrap: break-word;
+  }
+  h1,
+  h2,
+  h3 {
+    overflow-wrap: anywhere;
+  }
+}

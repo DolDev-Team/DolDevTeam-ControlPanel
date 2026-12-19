@@ -1,0 +1,6 @@
+# Tests and scripts never load .env by themselves: a real key must not reach a
+# test run, and scripts/db.ts loads it through @next/env like Next does.
+env = false
+
+[test]
+preload = ["./tests/helpers/preload.ts"]

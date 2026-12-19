@@ -1,0 +1,642 @@
+{
+  "brand": {
+    "brand": {
+      "name": "Dol Dev Team",
+      "logo": "/brand/dol-dev-team.png",
+      "description": {
+        "vi": "Chúng tôi xây dựng những ứng dụng thiết thực, chú trọng trải nghiệm và sự đơn giản trong từng thao tác.",
+        "en": "We build practical apps that put the experience first and keep every interaction simple."
+      },
+      "tagline": {
+        "vi": "Ứng dụng hữu ích, dễ sử dụng",
+        "en": "Useful apps, simple to use"
+      }
+    },
+    "seo": {
+      "title": {
+        "vi": "Dol Dev Team – Ứng dụng hữu ích, dễ sử dụng",
+        "en": "Dol Dev Team – Useful apps, simple to use"
+      },
+      "description": {
+        "vi": "Chúng tôi xây dựng những ứng dụng thiết thực, chú trọng trải nghiệm và sự đơn giản trong từng thao tác.",
+        "en": "We build practical apps that put the experience first and keep every interaction simple."
+      },
+      "ogImage": "",
+      "twitterCreator": "",
+      "twitterSite": ""
+    }
+  },
+  "home": {
+    "hero": {
+      "title": {
+        "vi": "Từ ý tưởng,\nđến sản~phẩm *hữu~ích.*",
+        "en": "From an idea,\nto a *useful* product."
+      },
+      "primaryCta": {
+        "vi": "Khám phá dự án",
+        "en": "Explore our projects"
+      },
+      "secondaryCta": {
+        "vi": "Về Dol Dev Team",
+        "en": "About Dol Dev Team"
+      }
+    },
+    "projects": {
+      "eyebrow": {
+        "vi": "Dự án",
+        "en": "Projects"
+      },
+      "title": {
+        "vi": "Những gì chúng~tôi đang xây~dựng",
+        "en": "What we are building"
+      },
+      "description": {
+        "vi": "Mỗi dự án bắt đầu từ một nhu cầu cụ thể và tập trung làm thật tốt đúng việc đó.",
+        "en": "Each project starts from a concrete need and stays focused on doing that one job well."
+      }
+    },
+    "about": {
+      "eyebrow": {
+        "vi": "Về chúng tôi",
+        "en": "About us"
+      },
+      "title": {
+        "vi": "Bắt đầu từ nhu~cầu thật, chăm~chút từng chi~tiết.",
+        "en": "Start from a real need, care for every detail."
+      },
+      "description": {
+        "vi": "Dol Dev Team phát triển những ứng dụng gọn nhẹ, mỗi ứng dụng tập trung vào một việc cụ thể. Chúng tôi trân trọng thời gian của người dùng, giữ thao tác đơn giản và chỉ dùng dữ liệu thật sự cần thiết.",
+        "en": "Dol Dev Team builds lightweight apps, each focused on one concrete job. We respect people's time, keep every step simple and only use the data that is truly needed."
+      },
+      "principles": [
+        {
+          "title": {
+            "vi": "Bắt đầu từ nhu cầu thật",
+            "en": "Start from a real need"
+          },
+          "text": {
+            "vi": "Mỗi ứng dụng tập trung vào một việc cụ thể và làm thật tốt việc đó.",
+            "en": "Each app focuses on one concrete job and does it well."
+          }
+        },
+        {
+          "title": {
+            "vi": "Giữ mọi thao tác đơn giản",
+            "en": "Keep every step simple"
+          },
+          "text": {
+            "vi": "Ít bước, ít cài đặt, dễ hiểu ngay từ lần dùng đầu tiên.",
+            "en": "Fewer steps, fewer settings, clear from the very first use."
+          }
+        },
+        {
+          "title": {
+            "vi": "Tôn trọng quyền riêng tư",
+            "en": "Respect your privacy"
+          },
+          "text": {
+            "vi": "Chỉ thu thập dữ liệu cần thiết để ứng dụng hoạt động và không bao giờ bán dữ liệu của bạn.",
+            "en": "We only collect the data an app needs to work, and we never sell your data."
+          }
+        }
+      ]
+    },
+    "contactCta": {
+      "eyebrow": {
+        "vi": "Liên hệ",
+        "en": "Contact"
+      },
+      "title": {
+        "vi": "Cùng tạo nên sản~phẩm tiếp~theo.",
+        "en": "Let’s build the next product together."
+      },
+      "description": {
+        "vi": "Bạn có câu hỏi về Dol Share, góp ý hay một ý tưởng muốn trao đổi? Hãy gửi email, chúng tôi sẽ phản hồi bạn.",
+        "en": "A question about Dol Share, some feedback or an idea you would like to talk through? Send us an email and we will get back to you."
+      },
+      "primaryCta": {
+        "vi": "Gửi email",
+        "en": "Email us"
+      },
+      "secondaryCta": {
+        "vi": "Liên hệ & hỗ trợ",
+        "en": "Contact & support"
+      }
+    }
+  },
+  "apps": {
+    "items": [
+      {
+        "id": "dolshare",
+        "name": "Dol Share",
+        "slug": "dolshare",
+        "category": {
+          "vi": "Công cụ",
+          "en": "Tools"
+        },
+        "published": true,
+        "featured": true,
+        "headline": {
+          "vi": "Chia sẻ tệp giữa các thiết bị trong cùng mạng nội bộ.",
+          "en": "Share files between devices on the same local network."
+        },
+        "shortDescription": {
+          "vi": "Gửi ảnh, video và tệp trực tiếp giữa các điện thoại — không cần Internet.",
+          "en": "Send photos, videos and files directly between phones — no internet needed."
+        },
+        "description": {
+          "vi": "Dol Share truyền tệp trực tiếp từ thiết bị này sang thiết bị khác qua mạng Wi-Fi nội bộ hoặc hotspot. Quét mã QR để kết nối, chọn ảnh, video hoặc tài liệu rồi gửi đi — không cần Internet, không cần tài khoản và không qua máy chủ đám mây nào.",
+          "en": "Dol Share transfers files directly from one device to another over your local Wi-Fi network or a hotspot. Scan a QR code to connect, pick your photos, videos or documents and send them — no internet connection, no account and no cloud server in between."
+        },
+        "features": [
+          {
+            "vi": "Kết nối hai thiết bị bằng cách quét mã QR",
+            "en": "Connect two devices by scanning a QR code"
+          },
+          {
+            "vi": "Gửi ảnh, video và tài liệu trực tiếp giữa hai thiết bị",
+            "en": "Send photos, videos and documents directly, device to device"
+          },
+          {
+            "vi": "Hoạt động không cần Internet, qua Wi-Fi nội bộ hoặc hotspot",
+            "en": "Works offline over local Wi-Fi or a hotspot"
+          },
+          {
+            "vi": "Lưu tệp nhận được vào thư viện ảnh hoặc bộ nhớ ứng dụng",
+            "en": "Save received files to your gallery or app storage"
+          },
+          {
+            "vi": "Lịch sử truyền tệp, có tiếng Anh và tiếng Việt",
+            "en": "Transfer history, available in English and Vietnamese"
+          }
+        ],
+        "howItWorks": [
+          {
+            "vi": "Mở Dol Share trên cả hai thiết bị, cùng kết nối một mạng Wi-Fi hoặc hotspot.",
+            "en": "Open Dol Share on both devices, connected to the same Wi-Fi network or hotspot."
+          },
+          {
+            "vi": "Hiện mã QR trên một máy, dùng máy còn lại quét mã để ghép cặp.",
+            "en": "Show the QR code on one device and scan it with the other to pair them."
+          },
+          {
+            "vi": "Chọn ảnh, video hoặc tài liệu và gửi thẳng từ máy này sang máy kia.",
+            "en": "Pick photos, videos or documents and send them directly, device to device."
+          }
+        ],
+        "faq": [
+          {
+            "question": {
+              "vi": "Có cần kết nối Internet không?",
+              "en": "Do I need an internet connection?"
+            },
+            "answer": {
+              "vi": "Không. Tệp đi thẳng giữa hai thiết bị qua mạng Wi-Fi nội bộ hoặc hotspot, không được tải lên Internet hay máy chủ của chúng tôi.",
+              "en": "No. Files go directly between the two devices over your local Wi-Fi network or a hotspot. They are not uploaded to the internet or to our servers."
+            }
+          },
+          {
+            "question": {
+              "vi": "Có cần tạo tài khoản không?",
+              "en": "Do I need to create an account?"
+            },
+            "answer": {
+              "vi": "Không. Dol Share không có tài khoản người dùng. Cài đặt và lịch sử truyền tệp chỉ được lưu trên thiết bị của bạn.",
+              "en": "No. Dol Share has no user accounts. Your settings and transfer history are stored only on your device."
+            }
+          },
+          {
+            "question": {
+              "vi": "Dữ liệu truyền đi có được mã hoá không?",
+              "en": "Are transfers encrypted?"
+            },
+            "answer": {
+              "vi": "Hiện chúng tôi chưa đảm bảo mã hoá đầu cuối. Chỉ kết nối với thiết bị và người bạn tin tưởng, tránh dùng mạng công cộng hoặc mạng không tin cậy.",
+              "en": "We do not currently guarantee end-to-end encryption. Only connect to devices and people you trust, and avoid public or untrusted networks."
+            }
+          },
+          {
+            "question": {
+              "vi": "Làm sao để xoá dữ liệu?",
+              "en": "How do I delete my data?"
+            },
+            "answer": {
+              "vi": "Mọi dữ liệu Dol Share lưu đều nằm trên thiết bị của bạn. Xoá lịch sử truyền tệp ngay trong ứng dụng, hoặc xoá dữ liệu / gỡ ứng dụng để xoá toàn bộ.",
+              "en": "Everything Dol Share keeps is on your device. Clear the transfer history in the app, or clear the app data or uninstall it to remove everything."
+            }
+          }
+        ],
+        "icon": "/apps/dolshare/icon.png",
+        "visual": "local-transfer",
+        "screenshots": [],
+        "status": "coming_soon",
+        "stores": [
+          {
+            "store": "google_play",
+            "url": ""
+          },
+          {
+            "store": "app_store",
+            "url": ""
+          }
+        ],
+        "keepLegalPages": false,
+        "packageName": "com.soyoongdev.dolshareapp",
+        "policyUpdatedAt": "2026-10-08",
+        "containsAds": false,
+        "inAppPurchases": false,
+        "requiresAccount": false,
+        "targetsChildren": false,
+        "collectedData": [],
+        "thirdPartyServices": [],
+        "permissions": [
+          {
+            "name": "Camera",
+            "reason": "Scanning the QR code to pair devices"
+          },
+          {
+            "name": "Photos and videos",
+            "reason": "Choosing files to send and saving files you receive"
+          },
+          {
+            "name": "Local network, Wi-Fi and hotspot",
+            "reason": "Finding and connecting to the other device"
+          }
+        ],
+        "accountDeletion": {
+          "inAppSteps": [],
+          "deletedData": [],
+          "retainedData": [],
+          "processingTime": ""
+        }
+      }
+    ]
+  },
+  "portfolio": {
+    "intro": {
+      "title": {
+        "vi": "",
+        "en": "iOS Developer 👋🏼"
+      },
+      "bio": {
+        "vi": "",
+        "en": "Hi, I'm Hau Nguyen with nickname is SoyoongDev. A passionate iOS Developer based in Ho Chi Minh city, Viet Nam. 📍"
+      },
+      "avatar": "/soyoong.jpg"
+    },
+    "projects": [
+      {
+        "id": "seed-project-0",
+        "title": "ShopAir - E-Commerce Mobile Application",
+        "published": true,
+        "techLabel": {
+          "vi": "",
+          "en": "Mobile Developer"
+        },
+        "overview": {
+          "vi": "",
+          "en": "Acquire the knowledge of building cross-platform applications using React Native and constructing fundamental databases, offering a basic API for app operations."
+        },
+        "imagePreviews": [
+          "https://github.com/soyoongdev/ShoppingApp-Webadmin/assets/63950809/fe65998f-bc18-4087-91b1-41e7250ef1ab",
+          "https://github.com/soyoongdev/ShoppingApp-Webadmin/assets/63950809/6fa1a768-ed97-4821-85b7-f90e1a5e58ae",
+          "https://github.com/soyoongdev/ShoppingApp-Webadmin/assets/63950809/7afbee9d-5909-4ede-aec0-c85f50d6163b",
+          "https://github.com/soyoongdev/ShoppingApp-Webadmin/assets/63950809/e51dfcd6-32db-48ea-89d5-d55791b0494d",
+          "https://github.com/soyoongdev/ShoppingApp-Webadmin/assets/63950809/c66d1473-eedf-4d10-9452-ab122e51413f",
+          "https://github.com/soyoongdev/ShoppingApp-Webadmin/assets/63950809/e54d94dd-989b-402d-a8bd-598be4dfddc7"
+        ],
+        "technologyIds": [
+          "seed-tech-3",
+          "seed-tech-6",
+          "seed-tech-7",
+          "seed-tech-11"
+        ],
+        "url": "",
+        "repoUrl": "https://github.com/soyoongdev/ShoppingApp-Webadmin.git"
+      },
+      {
+        "id": "seed-project-1",
+        "title": "ThietThach Group",
+        "published": true,
+        "techLabel": {
+          "vi": "",
+          "en": "iOS Developer"
+        },
+        "overview": {
+          "vi": "",
+          "en": "Participating in the project development journey from its inception to completion, gaining insight into the project development process, and deploying the project to the AppStore for customer use. Learning how to work in a team at a technology company, communicating between relevant departments, holding team meetings, discussions, and collectively devising development methods. Enhancing project development skills, coding skills, and tackling tasks of varying complexity."
+        },
+        "imagePreviews": [
+          "https://thietthach.vn/html_response/gioi-thieu-app-thiet-thach/section1/LandingAppTTG-02.png"
+        ],
+        "technologyIds": [
+          "seed-tech-0",
+          "seed-tech-17",
+          "seed-tech-16",
+          "seed-tech-18"
+        ],
+        "url": "https://apps.apple.com/vn/app/thiet-thach/id1610695962",
+        "repoUrl": ""
+      },
+      {
+        "id": "seed-project-2",
+        "title": "TiTi Calculator",
+        "published": true,
+        "techLabel": {
+          "vi": "",
+          "en": "iOS Developer"
+        },
+        "overview": {
+          "vi": "",
+          "en": "The TiTiCalculator app is similar to the Calculator on the iPhone, but it includes additional features such as: Exchange rate conversion, currency conversion, detailed reading of numbers in words, up-to-date data, light and dark mode, and offline usability. The app features a fresh, modern, and user-friendly interface."
+        },
+        "imagePreviews": [
+          "https://user-images.githubusercontent.com/63950809/220032096-83ce1575-bad4-473c-a00f-5e537ff8b762.png",
+          "https://user-images.githubusercontent.com/63950809/220032011-8da2ea20-53b0-4630-893a-9d4d7b001e2d.png"
+        ],
+        "technologyIds": ["seed-tech-0"],
+        "url": "",
+        "repoUrl": "https://github.com/soyoongdev/TiTiCalculator.git"
+      },
+      {
+        "id": "seed-project-3",
+        "title": "MoveStream (Netflix clone)",
+        "published": true,
+        "techLabel": {
+          "vi": "",
+          "en": "Fullstack Developer"
+        },
+        "overview": {
+          "vi": "",
+          "en": "The Mova Stream project is an online movie streaming platform, with a user interface similar is like Netflix, featuring a fresh, modern design that ensures user-friendly experience. This is my first FullStack project, developed using cutting-edge and modern technologies, aiming for swift and smooth development, while maintaining easily maintainable and upgradable source code. The project primarily focuses on seamless performance and efficiency for users."
+        },
+        "imagePreviews": [
+          "https://user-images.githubusercontent.com/63950809/220150452-6ac96578-10b1-4c3a-b3af-f06363bd8cea.png"
+        ],
+        "technologyIds": [
+          "seed-tech-4",
+          "seed-tech-2",
+          "seed-tech-6",
+          "seed-tech-7",
+          "seed-tech-8",
+          "seed-tech-9",
+          "seed-tech-10",
+          "seed-tech-12",
+          "seed-tech-13"
+        ],
+        "url": "",
+        "repoUrl": "https://github.com/soyoongdev/Mova-Stream.git"
+      },
+      {
+        "id": "seed-project-4",
+        "title": "PHUNG NGUYEN GARMENT (Website)",
+        "published": true,
+        "techLabel": {
+          "vi": "",
+          "en": "Fullstack Developer"
+        },
+        "overview": {
+          "vi": "",
+          "en": "Initiated, developed, and managed projects from inception to the present. Experienced in project management, source code management with strict version control and standardized formatting. Continuously enhancing programming and project development skills, collaborating effectively within teams, and more."
+        },
+        "imagePreviews": [
+          "https://github.com/user-attachments/assets/483330dd-5fad-42bf-b150-e60451911d83"
+        ],
+        "technologyIds": [
+          "seed-tech-2",
+          "seed-tech-4",
+          "seed-tech-5",
+          "seed-tech-6",
+          "seed-tech-7",
+          "seed-tech-8",
+          "seed-tech-9",
+          "seed-tech-10",
+          "seed-tech-12",
+          "seed-tech-16",
+          "seed-tech-17",
+          "seed-tech-18"
+        ],
+        "url": "https://phungnguyengarment.vn/",
+        "repoUrl": ""
+      },
+      {
+        "id": "seed-project-5",
+        "title": "PHUNG NGUYEN GARMENT (Management Application)",
+        "published": true,
+        "techLabel": {
+          "vi": "",
+          "en": "Fullstack Developer"
+        },
+        "overview": {
+          "vi": "",
+          "en": "Garment industry product code management software includes: Product code status information, product code accessories, imported fabric quantity, inventory, quantity being sewn, ironed, checked, packaged. In addition, it also warns if the product code is at risk of being late for export, searches, filters product codes easily and is easy to use."
+        },
+        "imagePreviews": [
+          "https://github.com/user-attachments/assets/0782a930-0ff4-4c94-9ba1-4d01bea3fdc7",
+          "https://github.com/user-attachments/assets/9ec2a1ab-5f66-472c-931d-d7d604356b6f"
+        ],
+        "technologyIds": [
+          "seed-tech-2",
+          "seed-tech-4",
+          "seed-tech-5",
+          "seed-tech-6",
+          "seed-tech-7",
+          "seed-tech-8",
+          "seed-tech-9",
+          "seed-tech-10",
+          "seed-tech-12",
+          "seed-tech-16",
+          "seed-tech-17",
+          "seed-tech-18"
+        ],
+        "url": "https://management.phungnguyengarment.vn/",
+        "repoUrl": ""
+      }
+    ],
+    "technologies": [
+      {
+        "id": "seed-tech-0",
+        "title": "Swift",
+        "imageUrl": "/icons/swift.svg",
+        "url": "https://developer.apple.com/swift/"
+      },
+      {
+        "id": "seed-tech-1",
+        "title": "Android Studio",
+        "imageUrl": "/icons/android-studio.svg",
+        "url": "https://developer.android.com/studio"
+      },
+      {
+        "id": "seed-tech-2",
+        "title": "React",
+        "imageUrl": "/icons/react.svg",
+        "url": "https://react.dev"
+      },
+      {
+        "id": "seed-tech-3",
+        "title": "React Native",
+        "imageUrl": "/icons/react-native.svg",
+        "url": "https://reactnative.dev"
+      },
+      {
+        "id": "seed-tech-4",
+        "title": "NextJS",
+        "imageUrl": "/icons/next-js.svg",
+        "url": "https://nextjs.org"
+      },
+      {
+        "id": "seed-tech-5",
+        "title": "JavaScript",
+        "imageUrl": "/icons/javascript.svg",
+        "url": "https://www.w3schools.com/js/"
+      },
+      {
+        "id": "seed-tech-6",
+        "title": "NodeJS",
+        "imageUrl": "/icons/node-js.svg",
+        "url": "https://nodejs.org/en"
+      },
+      {
+        "id": "seed-tech-7",
+        "title": "ExpressJS",
+        "imageUrl": "/icons/express-original.svg",
+        "url": "https://expressjs.com/en/starter/installing.html"
+      },
+      {
+        "id": "seed-tech-8",
+        "title": "TailwindCss",
+        "imageUrl": "/icons/tailwindcss-icon.svg",
+        "url": "https://tailwindcss.com"
+      },
+      {
+        "id": "seed-tech-9",
+        "title": "Sass",
+        "imageUrl": "/icons/file-type-sass.svg",
+        "url": "https://sass-lang.com"
+      },
+      {
+        "id": "seed-tech-10",
+        "title": "TypeScript",
+        "imageUrl": "/icons/typescript.svg",
+        "url": "https://www.typescriptlang.org"
+      },
+      {
+        "id": "seed-tech-11",
+        "title": "MongoDB",
+        "imageUrl": "/icons/mongodb-original.svg",
+        "url": "https://mongodb.com/"
+      },
+      {
+        "id": "seed-tech-12",
+        "title": "MySQL",
+        "imageUrl": "/icons/mysql-original.svg",
+        "url": "https://www.mysql.com"
+      },
+      {
+        "id": "seed-tech-13",
+        "title": "Firebase",
+        "imageUrl": "/icons/firebase.svg",
+        "url": "https://firebase.google.com"
+      },
+      {
+        "id": "seed-tech-14",
+        "title": "HTML5",
+        "imageUrl": "/icons/html5.svg",
+        "url": "https://www.w3schools.com/html/"
+      },
+      {
+        "id": "seed-tech-15",
+        "title": "Css3",
+        "imageUrl": "/icons/css3.svg",
+        "url": "https://www.w3schools.com/css/default.asp"
+      },
+      {
+        "id": "seed-tech-16",
+        "title": "Figma",
+        "imageUrl": "/icons/figma.svg",
+        "url": "https://www.figma.com"
+      },
+      {
+        "id": "seed-tech-17",
+        "title": "Photoshop",
+        "imageUrl": "/icons/photoshop-icon.svg",
+        "url": "https://www.adobe.com/vn_vi/products/photoshop.html"
+      },
+      {
+        "id": "seed-tech-18",
+        "title": "Postman",
+        "imageUrl": "/icons/postman-icon.svg",
+        "url": "https://www.postman.com"
+      }
+    ]
+  },
+  "contact": {
+    "page": {
+      "title": {
+        "vi": "Liên hệ & hỗ trợ",
+        "en": "Contact & Support"
+      },
+      "description": {
+        "vi": "Bạn có câu hỏi, gặp lỗi hoặc muốn yêu cầu xoá dữ liệu? Hãy gửi email cho chúng tôi — chúng tôi thường phản hồi trong vòng 2 ngày làm việc.",
+        "en": "Have a question, found a bug or want to request deletion of your data? Send us an email — we usually reply within 2 business days."
+      },
+      "checklist": [
+        {
+          "vi": "Tên và phiên bản ứng dụng (Cài đặt → Giới thiệu)",
+          "en": "Tell us the app name and version (Settings → About)"
+        },
+        {
+          "vi": "Mô tả sự cố và các bước để tái hiện",
+          "en": "Describe the problem and the steps to reproduce it"
+        },
+        {
+          "vi": "Dòng máy và phiên bản Android hoặc iOS bạn đang dùng",
+          "en": "Include your device model and Android or iOS version"
+        }
+      ]
+    },
+    "links": [
+      {
+        "id": "seed-link-0",
+        "title": "LinkedIn",
+        "url": "https://www.linkedin.com/in/nguyen-huu-hau-2b00941b8/",
+        "imageUrl": "/icons/linkedin-original.svg",
+        "published": true
+      },
+      {
+        "id": "seed-link-1",
+        "title": "Github",
+        "url": "https://github.com/soyoongdev",
+        "imageUrl": "/icons/github.svg",
+        "published": true
+      },
+      {
+        "id": "seed-link-2",
+        "title": "Instagram",
+        "url": "https://www.instagram.com/so_yoong_/",
+        "imageUrl": "/icons/instagram.svg",
+        "published": true
+      },
+      {
+        "id": "seed-link-3",
+        "title": "Facebook",
+        "url": "https://www.facebook.com/nguyenhuuhau2704",
+        "imageUrl": "/icons/facebook.svg",
+        "published": true
+      }
+    ]
+  },
+  "developer": {
+    "developer": {
+      "name": "SoyoongDev",
+      "legalName": "Nguyen Huu Hau",
+      "email": "soyoong.dev@gmail.com",
+      "phone": "",
+      "address": "Ho Chi Minh City, Viet Nam",
+      "governingLaw": "the laws of the Socialist Republic of Viet Nam",
+      "country": "Viet Nam",
+      "website": "https://example.com",
+      "adMobPublisherIds": []
+    }
+  }
+}
