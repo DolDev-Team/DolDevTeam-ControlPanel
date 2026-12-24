@@ -145,8 +145,8 @@
           "en": "Send photos, videos and files directly between phones — no internet needed."
         },
         "description": {
-          "vi": "Dol Share truyền tệp trực tiếp từ thiết bị này sang thiết bị khác qua mạng Wi-Fi nội bộ hoặc hotspot. Quét mã QR để kết nối, chọn ảnh, video hoặc tài liệu rồi gửi đi — không cần Internet, không cần tài khoản và không qua máy chủ đám mây nào.",
-          "en": "Dol Share transfers files directly from one device to another over your local Wi-Fi network or a hotspot. Scan a QR code to connect, pick your photos, videos or documents and send them — no internet connection, no account and no cloud server in between."
+          "vi": "Dol Share truyền tệp trực tiếp từ thiết bị này sang thiết bị khác qua mạng Wi-Fi nội bộ hoặc hotspot. Đăng nhập, quét mã QR để kết nối, chọn ảnh, video hoặc tài liệu rồi gửi đi. Việc gửi không cần Internet, và tệp của bạn không bao giờ đi qua máy chủ đám mây.",
+          "en": "Dol Share transfers files directly from one device to another over your local Wi-Fi network or a hotspot. Sign in, scan a QR code to connect, pick your photos, videos or documents and send them. Sending needs no internet connection, and your files never pass through a cloud server."
         },
         "features": [
           {
@@ -191,8 +191,8 @@
               "en": "Do I need an internet connection?"
             },
             "answer": {
-              "vi": "Không. Tệp đi thẳng giữa hai thiết bị qua mạng Wi-Fi nội bộ hoặc hotspot, không được tải lên Internet hay máy chủ của chúng tôi.",
-              "en": "No. Files go directly between the two devices over your local Wi-Fi network or a hotspot. They are not uploaded to the internet or to our servers."
+              "vi": "Gửi tệp thì không cần. Tệp đi thẳng giữa hai thiết bị qua mạng Wi-Fi nội bộ hoặc hotspot, không được tải lên máy chủ của chúng tôi. Bạn cần Internet để đăng nhập, kiểm tra gói và mua gói.",
+              "en": "Not for sending files. They go directly between the two devices over your local Wi-Fi network or a hotspot and are never uploaded to our servers. You need the internet to sign in, to check your plan and to buy a plan."
             }
           },
           {
@@ -201,8 +201,8 @@
               "en": "Do I need to create an account?"
             },
             "answer": {
-              "vi": "Không. Dol Share không có tài khoản người dùng. Cài đặt và lịch sử truyền tệp chỉ được lưu trên thiết bị của bạn.",
-              "en": "No. Dol Share has no user accounts. Your settings and transfer history are stored only on your device."
+              "vi": "Có. Bạn đăng nhập bằng email, Google hoặc Apple. Tài khoản dùng để áp dụng gói dịch vụ. Tệp, cài đặt và lịch sử truyền chỉ nằm trên thiết bị của bạn.",
+              "en": "Yes. You can sign in with an email address, Google or Apple. The account is used to apply your plan. Your files, settings and transfer history stay on your devices."
             }
           },
           {
@@ -221,8 +221,8 @@
               "en": "How do I delete my data?"
             },
             "answer": {
-              "vi": "Mọi dữ liệu Dol Share lưu đều nằm trên thiết bị của bạn. Xoá lịch sử truyền tệp ngay trong ứng dụng, hoặc xoá dữ liệu / gỡ ứng dụng để xoá toàn bộ.",
-              "en": "Everything Dol Share keeps is on your device. Clear the transfer history in the app, or clear the app data or uninstall it to remove everything."
+              "vi": "Gửi email cho chúng tôi để xoá tài khoản và dữ liệu gắn với tài khoản trên máy chủ. Trên thiết bị, bạn xoá lịch sử truyền tệp ngay trong ứng dụng, hoặc đăng xuất rồi gỡ ứng dụng để xoá phần còn lại.",
+              "en": "Email us to delete your account and the data linked to it on our servers. On your device, clear the transfer history in the app, or sign out and remove the app to delete the rest."
             }
           }
         ],
@@ -243,13 +243,34 @@
         "releaseUrl": "https://github.com/DolDev-Team/dolshare-releases/releases/latest/download/latest.json",
         "keepLegalPages": false,
         "packageName": "com.soyoongdev.dolshareapp",
-        "policyUpdatedAt": "2026-10-08",
+        "policyUpdatedAt": "2026-12-24",
         "containsAds": false,
-        "inAppPurchases": false,
-        "requiresAccount": false,
+        "inAppPurchases": true,
+        "requiresAccount": true,
         "targetsChildren": false,
-        "collectedData": [],
-        "thirdPartyServices": [],
+        "collectedData": [
+          {
+            "type": "Email address, display name and sign-in details",
+            "purpose": "Creating your account and signing you in",
+            "optional": false
+          },
+          {
+            "type": "IP address and app or browser type of each sign-in session",
+            "purpose": "Keeping you signed in and protecting your account",
+            "optional": false
+          },
+          {
+            "type": "Identifiers of your devices, and identifiers and names of the devices you connect to",
+            "purpose": "Applying the device limit of your plan",
+            "optional": false
+          },
+          {
+            "type": "Plan and purchase history",
+            "purpose": "Giving you the plan you bought and solving payment problems",
+            "optional": false
+          }
+        ],
+        "thirdPartyServices": ["google_sign_in", "revenuecat"],
         "permissions": [
           {
             "name": "Camera",
@@ -266,9 +287,24 @@
         ],
         "accountDeletion": {
           "inAppSteps": [],
-          "deletedData": [],
-          "retainedData": [],
-          "processingTime": ""
+          "deletedData": [
+            "Email address, display name, password and sign-in sessions",
+            "List of your devices and of the devices they connected to",
+            "Your plan and bank transfer orders"
+          ],
+          "retainedData": [
+            {
+              "data": "Note in our administration log that the account was deleted, with its email address and display name",
+              "reason": "Showing that the request was handled",
+              "period": "As long as it is needed for that purpose"
+            },
+            {
+              "data": "Payment records",
+              "reason": "Accounting and legal duties",
+              "period": "As long as the law requires"
+            }
+          ],
+          "processingTime": "within 30 days"
         }
       }
     ]
