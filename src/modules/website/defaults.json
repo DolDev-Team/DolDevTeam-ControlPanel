@@ -33,8 +33,8 @@
         "en": "From an idea,\nto a *useful* product."
       },
       "primaryCta": {
-        "vi": "Khám phá dự án",
-        "en": "Explore our projects"
+        "vi": "Khám phá sản phẩm",
+        "en": "Explore our apps"
       },
       "secondaryCta": {
         "vi": "Về Dol Dev Team",
@@ -43,16 +43,16 @@
     },
     "projects": {
       "eyebrow": {
-        "vi": "Dự án",
-        "en": "Projects"
+        "vi": "Sản phẩm",
+        "en": "Apps"
       },
       "title": {
         "vi": "Những gì chúng~tôi đang xây~dựng",
         "en": "What we are building"
       },
       "description": {
-        "vi": "Mỗi dự án bắt đầu từ một nhu cầu cụ thể và tập trung làm thật tốt đúng việc đó.",
-        "en": "Each project starts from a concrete need and stays focused on doing that one job well."
+        "vi": "Mỗi sản phẩm bắt đầu từ một nhu cầu cụ thể và tập trung làm thật tốt đúng việc đó.",
+        "en": "Each app starts from a concrete need and stays focused on doing that one job well."
       }
     },
     "about": {
@@ -111,8 +111,8 @@
         "en": "Let’s build the next product together."
       },
       "description": {
-        "vi": "Bạn có câu hỏi về Dol Share, góp ý hay một ý tưởng muốn trao đổi? Hãy gửi email, chúng tôi sẽ phản hồi bạn.",
-        "en": "A question about Dol Share, some feedback or an idea you would like to talk through? Send us an email and we will get back to you."
+        "vi": "Bạn có câu hỏi về sản phẩm, góp ý hay một ý tưởng muốn trao đổi? Hãy gửi email, chúng tôi sẽ phản hồi bạn.",
+        "en": "A question about one of our apps, some feedback or an idea you would like to talk through? Send us an email and we will get back to you."
       },
       "primaryCta": {
         "vi": "Gửi email",
@@ -240,6 +240,7 @@
             "url": ""
           }
         ],
+        "releaseUrl": "https://github.com/DolDev-Team/dolshare-releases/releases/latest/download/latest.json",
         "keepLegalPages": false,
         "packageName": "com.soyoongdev.dolshareapp",
         "policyUpdatedAt": "2026-10-08",

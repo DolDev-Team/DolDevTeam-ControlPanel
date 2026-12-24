@@ -142,7 +142,7 @@ const home = contentDocument({
                 title('title'),
                 localized('primaryCta', 'Nút chính', {
                   required: true,
-                  help: 'Dẫn tới phần Dự án.',
+                  help: 'Dẫn tới trang Sản phẩm.',
                 }),
                 localized('secondaryCta', 'Nút phụ', {
                   required: true,
@@ -155,7 +155,7 @@ const home = contentDocument({
         {
           title: 'Dự án',
           description:
-            'Phần đầu của danh sách. Từng dự án bên dưới được sửa ở mục Dự án.',
+            'Phần đầu của danh sách. Đoạn mô tả cũng hiện ở trang Sản phẩm. Từng dự án bên dưới được sửa ở mục Dự án.',
           fields: [
             {
               type: 'group',

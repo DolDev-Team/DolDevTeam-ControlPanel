@@ -198,6 +198,7 @@ const fullItem = {
     { store: 'windows', url: '' },
     { store: 'web', url: 'https://example.com/' },
   ],
+  releaseUrl: 'https://example.com/latest.json',
   keepLegalPages: true,
   packageName: 'com.example.full',
   policyUpdatedAt: '2026-12-01',
@@ -260,8 +261,14 @@ describe('what the documents allow', () => {
 
   test('a released project needs somewhere to get it, each place once', () => {
     expect(
-      problems([{ ...fullItem, stores: [{ store: 'web', url: '' }] }])
+      problems([
+        { ...fullItem, stores: [{ store: 'web', url: '' }], releaseUrl: '' },
+      ])
     ).toEqual(['items.0.stores'])
+    expect(problems([{ ...fullItem, stores: [] }])).toEqual([])
+    expect(
+      problems([{ ...fullItem, releaseUrl: 'http://example.com/latest.json' }])
+    ).toEqual(['items.0.releaseUrl'])
     const twice = { store: 'web', url: 'https://example.com/' }
     expect(problems([{ ...fullItem, stores: [twice, twice] }])).toEqual([
       'items.0.stores.1.store',
