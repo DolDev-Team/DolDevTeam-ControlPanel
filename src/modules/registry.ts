@@ -6,10 +6,16 @@ import {
   completePermissions,
   permissionMatches,
 } from '~/lib/permissions'
+import { announcements } from './announcements/manifest'
+import { appControl } from './app-control/manifest'
 import { appData } from './app-data/manifest'
 import { appUsers } from './app-users/manifest'
 import { customConfig } from './custom-config/manifest'
+import { featureFlags } from './feature-flags/manifest'
+import { files } from './files/manifest'
+import { integration } from './integration/manifest'
 import { remoteConfig } from './remote-config/manifest'
+import { variables } from './variables/manifest'
 import { website } from './website/manifest'
 import type { DocumentDef, ModuleManifest } from './types'
 
@@ -19,11 +25,17 @@ import type { DocumentDef, ModuleManifest } from './types'
  * are in ./pages.tsx. See docs/add-a-module.md.
  */
 export const MODULES: ModuleManifest[] = [
+  appControl,
+  featureFlags,
+  announcements,
   remoteConfig,
   website,
   appUsers,
   appData,
   customConfig,
+  variables,
+  files,
+  integration,
 ]
 
 export function findModule(id: string): ModuleManifest | undefined {

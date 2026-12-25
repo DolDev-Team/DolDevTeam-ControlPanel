@@ -16,7 +16,8 @@ Tài liệu này ghi lại những gì đã được duyệt ngày 18/12/2026. �
 ## 1. Repo
 
 - Repo này (`DolDevTeam-ControlPanel`) chỉ chứa admin, API cho admin (`/api/admin/*`) và API cho app (`/api/v1/client/*`, giai đoạn 1).
-- Repo website (`DolDevTeam-NextJS-AdminPage`) chỉ còn phần công khai: giới thiệu mọi dự án của team. Nội dung của nó do admin này quản lý. `/admin` cũ ở đó đã bị xoá ngày 19/12/2026, cùng bảng quản lý app Dol Share. Phần thay thế là ba module dùng chung ở [phần 4](#4-module): **Người dùng app**, **Dữ liệu app** và **Cấu hình riêng**. Mã cũ còn trong lịch sử git của repo đó, commit `9e5c0ee`.
+- Repo website (`DolDevTeam-NextJS-AdminPage`) giới thiệu mọi dự án của team và có `/admin` riêng để sửa mọi nội dung của chính nó. Hai repo dùng chung một cơ sở dữ liệu `cp_*`, chung người vận hành và vai trò, nên **migration phải giống nhau từng byte ở cả hai** và chỉ được thêm.
+- Phần quản lý app Dol Share không nằm trong `/admin` của website. Nó là ba module dùng chung ở [phần 4](#4-module): **Người dùng app**, **Dữ liệu app** và **Cấu hình riêng**.
 - Các địa chỉ công khai phải giữ nguyên khi chuyển: trang pháp lý của app, `app-ads.txt`, `/api/dolshare/entitlements`. Địa chỉ cuối do website phục vụ và đọc thẳng bảng `entitlement_configs` của app, nên module Cấu hình riêng chỉ ghi thêm phiên bản vào bảng đó, đúng dạng website nhận.
 
 ## 2. Lưu trữ
@@ -24,7 +25,8 @@ Tài liệu này ghi lại những gì đã được duyệt ngày 18/12/2026. �
 - **Supabase**, qua REST (PostgREST) bằng Secret key ở phía máy chủ. Không có lớp đổi nhà cung cấp.
 - Mọi bảng và hàm mang tiền tố `cp_`, bật RLS và không có policy nào: chỉ `service_role` đọc ghi được. Nhờ tiền tố, project Supabase này dùng chung được với một app khác mà không đụng nhau.
 - Việc cần nhiều bảng cùng thay đổi một lúc (xuất bản, tạo project) chạy trong một hàm Postgres, nên hoặc xong hết hoặc không có gì.
-- Tệp nằm trên Supabase Storage, trong hai bucket công khai do admin tự tạo: `cp-config` (nội dung đã xuất bản) và `cp-media` (ảnh). Gói OTA và bộ cài sẽ có bucket riêng ở giai đoạn 5.
+- Tệp nằm trên Supabase Storage, trong ba bucket công khai do admin tự tạo: `cp-config` (nội dung đã xuất bản), `cp-media` (ảnh) và `cp-files` (bộ cài, tài liệu). Gói OTA sẽ có bucket riêng ở giai đoạn 5.
+- **Cập nhật cấu trúc dữ liệu** chạy được bằng một nút khi admin có access token Supabase (biến `SUPABASE_ACCESS_TOKEN`, hoặc lưu mã hoá trong `cp_settings`). Endpoint chạy SQL của Supabase còn Beta, nên cách dán SQL vẫn luôn có ngay bên cạnh.
 - **Bí mật của từng app** (Secret key Supabase của app, khoá APNs, FCM…) lưu trong cơ sở dữ liệu, mã hoá AES-256-GCM bằng `APP_ENCRYPTION_KEY`. Giá trị không bao giờ được gửi ngược về trình duyệt. Thêm app mới vì thế không cần sửa `.env` hay deploy lại.
 
 ## 3. Mô hình dữ liệu
@@ -83,7 +85,7 @@ Hai cơ chế để app có nhu cầu riêng mà **không phải code**:
 
 ## 5. App nhận cấu hình (data plane)
 
-Phần xuất bản ra tệp đã chạy từ ngày 19/12/2026, và website là nơi đọc đầu tiên. SDK cho app vẫn thuộc giai đoạn 1.
+Phần xuất bản ra tệp đã chạy từ ngày 19/12/2026. App đọc tệp này bằng `public/sdk/dol-config.ts`; cách gắn vào từng loại app nằm ở trang **Tích hợp** của mỗi project và ở [docs/client.md](client.md). Website của team không cần tệp này: nó đọc thẳng cơ sở dữ liệu, và chỉ dùng tệp khi không có `SUPABASE_URL`.
 
 Xuất bản ghi tệp `cp-config/v1/<khoá công khai>.json`, một tệp cho mỗi khoá công khai của môi trường:
 
@@ -107,13 +109,12 @@ Xuất bản ghi tệp `cp-config/v1/<khoá công khai>.json`, một tệp cho m
 - **Website khác cũng nối được**, chỉ cần đọc tệp. Có thêm `/api/revalidate` và `/api/preview` như repo website thì được báo ngay và xem trước được.
 - **Xem trước** ghi bản nháp ra một tệp có tên không đoán được và mở website bằng liên kết có chữ ký, sống một giờ.
 
-Còn lại của giai đoạn 1:
+App dùng tệp đó thế nào:
 
-1. Nhắm đối tượng và tách theo nền tảng trong cùng tệp đó.
-2. App tải tệp (ETag), lưu cache. Lỗi mạng thì dùng cache, không có cache thì dùng mặc định trong app.
-3. % rollout và nhắm phiên bản tính ngay trong SDK, nên mọi máy đọc cùng một file.
-4. Việc cần biết từng máy (thiết bị, license, log) đi qua `/api/v1/client/*`.
-5. SDK TypeScript trước: dùng được cho cả React Native/Expo và Electron, là hai phần của Dol Share.
+1. Tải tệp (ETag), lưu cache. Lỗi mạng thì dùng cache, không có cache thì dùng mặc định trong app.
+2. Nhắm hệ điều hành, khoảng phiên bản, lịch và % rollout tính ngay trong SDK, nên mọi máy đọc cùng một tệp.
+3. **Mất mạng thì không khoá app.** Bản cache cũ hơn một giờ không bật được bảo trì, và "bắt buộc cập nhật" chỉ còn là gợi ý.
+4. Việc cần biết từng máy (thiết bị, license, log) đi qua `/api/v1/client/*`, chưa làm.
 
 ## 6. Người dùng và phân quyền
 
@@ -210,3 +211,19 @@ Xem Phần 6.
 | 19/12/2026 | App dùng Supabase | Không chuyển phần số liệu tổng quan của bảng cũ (`admin_dashboard_stats`): thuộc giai đoạn 5 |
 | 19/12/2026 | Cấu hình riêng | Xuất bản luôn thêm một phiên bản, không sửa và không xoá phiên bản cũ. Dùng lại giá trị cũ là xuất bản nó thành phiên bản mới |
 | 19/12/2026 | Cấu hình riêng | Hạn mức Dol Share có thêm `speedPercent`, vì app từ 16/12/2026 tính tốc độ theo phần trăm. `maxBytesPerSecond` được giữ cho bản app cũ. Ô mới luôn vào website trước, rồi mới vào khai báo |
+| 25/12/2026 | Website | Website có lại `/admin` riêng, sửa mọi nội dung của chính nó và đọc thẳng cơ sở dữ liệu. Thay hai quyết định ngày 18 và 19/12 về việc này |
+| 25/12/2026 | Cơ sở dữ liệu | Hai repo giữ migration giống nhau từng byte và chỉ thêm. Test ở mỗi repo so mã băm |
+| 25/12/2026 | Document | Với nội dung website, ô, lựa chọn và document mà code chưa biết được giữ nguyên khi lưu, xuất bản và khôi phục. Document kiểu ô cấu hình vẫn theo quyết định ngày 19/12 |
+
+### Đã làm ngày 25/12/2026, chờ duyệt
+
+Những việc dưới đây được làm theo danh sách đề xuất, chưa phải quyết định đã duyệt:
+
+| Phần | Cách đã chọn |
+|---|---|
+| Chạy SQL bằng một nút | Qua Management API của Supabase, chỉ khi có access token. Cách dán SQL luôn còn |
+| Thêm project | Chọn mẫu rồi nối Supabase ngay trong lúc tạo. Bảng đọc được mở ở chế độ chỉ xem. Mẫu nào cũng không bật **Nội dung website** |
+| Tạo bảng cho app | Bằng form, SQL dựng ở máy chủ, chỉ tạo mới, luôn bật RLS |
+| Module mới | **Điều khiển app**, **Cờ tính năng**, **Thông báo trong app**, **Biến môi trường**, **Kho tệp**, **Tích hợp** |
+| Biến môi trường | Giá trị nào cũng mã hoá. Máy build đọc qua `GET /api/v1/variables` bằng khoá máy chủ. Khoá đó đọc được mọi biến, nên tạo khoá cần mật khẩu và quyền sửa biến môi trường |
+| App mất mạng | Bản cache cũ hơn một giờ không khoá được app |

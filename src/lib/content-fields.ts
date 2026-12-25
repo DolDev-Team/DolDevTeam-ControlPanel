@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DATETIME_MESSAGE, formatInstant } from './fields'
 import {
   URL_MAX_LENGTH,
   isCalendarDate,
@@ -7,6 +8,8 @@ import {
 } from './links'
 import { isPlainObject, stableJson } from './objects'
 import { isHttpUrl } from './schema'
+import { parseTimestamp } from './timestamps'
+import { VERSION_MESSAGE, isVersion } from './versions'
 
 /**
  * Content described as data: texts in two languages, images, and lists of things that
@@ -37,7 +40,17 @@ interface Named {
   help?: string
 }
 
-export type TextFormat = 'email' | 'url' | 'contact' | 'date'
+export type TextFormat =
+  | 'email'
+  | 'url'
+  | 'contact'
+  | 'date'
+  /** An instant, kept as UTC ISO text and typed in the zone of whoever is looking */
+  | 'datetime'
+  /** `1.2` or `1.2.3` */
+  | 'version'
+  /** A whole number from 0 to 100, as text: '' is not the same as '0' */
+  | 'percentage'
 
 export interface TextContent extends Named {
   type: 'text'
@@ -353,6 +366,15 @@ const FORMATS: Record<
     message: 'Liên kết phải là http(s)://, mailto: hoặc tel:',
   },
   date: { test: isCalendarDate, message: 'Ngày này không có trên lịch' },
+  datetime: {
+    test: (value) => parseTimestamp(value) !== null,
+    message: DATETIME_MESSAGE,
+  },
+  version: { test: isVersion, message: VERSION_MESSAGE },
+  percentage: {
+    test: (value) => /^(?:100|[1-9]?\d)$/.test(value),
+    message: 'Hãy nhập một số nguyên từ 0 đến 100',
+  },
 }
 
 function lengthOf(field: TextContent | LocalizedContent): number {
@@ -379,8 +401,8 @@ type ContentSchema = z.ZodType<unknown, z.ZodTypeDef, unknown>
 /** The check for one field, as the server runs it and the form repeats it */
 export function contentSchema(field: ContentField): ContentSchema {
   switch (field.type) {
-    case 'text':
-      return cleanText(lengthOf(field)).superRefine((value, context) => {
+    case 'text': {
+      const text = cleanText(lengthOf(field)).superRefine((value, context) => {
         const fail = (message: string) =>
           context.addIssue({ code: z.ZodIssueCode.custom, message })
         if (value === '') {
@@ -393,6 +415,11 @@ export function contentSchema(field: ContentField): ContentSchema {
           fail(field.pattern.message)
         }
       })
+      // One spelling for one instant, so the same moment always compares equal
+      return field.format === 'datetime'
+        ? text.transform((value) => parseTimestamp(value) ?? value)
+        : text
+    }
     case 'localized': {
       const text = cleanText(lengthOf(field))
       return z
@@ -540,8 +567,12 @@ function optionLabel(options: ContentOption[], value: unknown): string {
 /** A value as people read it, on one line or a few */
 function describe(field: ContentField, value: unknown, roots: Roots): string {
   switch (field.type) {
-    case 'text':
-      return readText(value) || EMPTY
+    case 'text': {
+      const text = readText(value)
+      if (text === '') return EMPTY
+      if (field.format === 'datetime') return formatInstant(text)
+      return field.format === 'percentage' ? `${text}%` : text
+    }
     case 'localized': {
       const { vi, en } = value as LocalizedText
       return vi || en || EMPTY
@@ -864,4 +895,170 @@ export function lockedIssues(
       })
     })
   })
+}
+
+/** What `keepUnknown` puts back */
+export interface KeepUnknown {
+  /** Fields no form here declares */
+  fields: boolean
+  /** Choices no form here offers, where the field was left as it was */
+  options: boolean
+}
+
+const KEEP_ALL: KeepUnknown = { fields: true, options: true }
+
+/** The stored row that one row of a new version was, in a list without ids */
+interface RowOrigin {
+  row: unknown
+  /** False when its text changed: then only its place says it is the same row */
+  isUntouched: boolean
+}
+
+/**
+ * Finds what the rows of a list without ids were. A row nobody touched is found wherever
+ * it was moved to. One that did change is taken for the row that stood in its place, the
+ * way `diffContent` shows it. null for a new one.
+ */
+function rowOrigins(
+  field: ListContent,
+  stored: unknown[],
+  next: unknown[]
+): (RowOrigin | null)[] {
+  const schema = contentSchema(field.of)
+  /** A row as its form shows it, and as saving it untouched writes it */
+  const visible = (row: unknown): unknown => {
+    const known = readContent(field.of, row)
+    const cleaned = schema.safeParse(known)
+    return cleaned.success ? cleaned.data : known
+  }
+  const before = stored.map(visible)
+  const after = next.map(visible)
+  const old = before.map(stableJson)
+  const origins: (RowOrigin | null)[] = next.map(() => null)
+  const taken = new Set<number>()
+  const take = (to: number, from: number, isUntouched: boolean) => {
+    taken.add(from)
+    origins[to] = { row: stored[from], isUntouched }
+  }
+  const texts = after.map(stableJson)
+  texts.forEach((text, index) => {
+    if (old[index] === text) take(index, index, true)
+  })
+  texts.forEach((text, index) => {
+    if (origins[index]) return
+    const from = old.findIndex((row, at) => row === text && !taken.has(at))
+    if (from !== -1) take(index, from, true)
+  })
+  if (taken.size === stored.length || !origins.includes(null)) return origins
+  for (const { old: from, next: to } of alignRows(before, after)) {
+    if (from === null || to === null) continue
+    if (!taken.has(from) && !origins[to]) take(to, from, false)
+  }
+  return origins
+}
+
+function keepInValue(
+  field: ContentField,
+  stored: unknown,
+  next: unknown,
+  keep: KeepUnknown
+): unknown {
+  switch (field.type) {
+    case 'group':
+      return keepUnknown(field.fields, stored, next as ContentObject, keep)
+    case 'localized':
+      return keep.fields && isPlainObject(stored)
+        ? { ...stored, ...(next as LocalizedText) }
+        : next
+    case 'image': {
+      // What was noted about one picture says nothing about another
+      const isSamePicture =
+        field.sized === true &&
+        isPlainObject(stored) &&
+        stored.url === (next as SizedImage).url
+      return keep.fields && isSamePicture
+        ? { ...stored, ...(next as SizedImage) }
+        : next
+    }
+    case 'select': {
+      const isUnknown =
+        typeof stored === 'string' &&
+        stored !== '' &&
+        !field.options.some(({ value }) => value === stored)
+      return keep.options && isUnknown && next === readContent(field, stored)
+        ? stored
+        : next
+    }
+    case 'choices': {
+      // Nobody could untick what the form does not show
+      const hidden = readTexts(stored).filter(
+        (item) => !field.options.some(({ value }) => value === item)
+      )
+      return keep.options && hidden.length > 0
+        ? [...new Set([...(next as string[]), ...hidden])]
+        : next
+    }
+    case 'list': {
+      if (!Array.isArray(stored)) return next
+      const rows = next as unknown[]
+      if (field.pages) {
+        const ids = (readContent(field, stored) as ContentObject[]).map(
+          ({ id }) => id
+        )
+        return rows.map((row) => {
+          const from = ids.indexOf((row as ContentObject).id)
+          return from === -1
+            ? row
+            : keepInValue(field.of, stored[from], row, keep)
+        })
+      }
+      const origins = rowOrigins(field, stored, rows)
+      return rows.map((row, index) => {
+        const origin = origins[index]
+        if (!origin) return row
+        return keepInValue(field.of, origin.row, row, {
+          fields: keep.fields && origin.isUntouched,
+          options: keep.options,
+        })
+      })
+    }
+    default:
+      return next
+  }
+}
+
+/**
+ * Puts back what a stored value holds and these fields do not describe, such as what a
+ * newer version of the code wrote, or the other admin that edits the same document. The
+ * forms never see any of it, so saving one must not be what deletes it.
+ *
+ * Every declared field comes from `next`. Rows with an id keep what is theirs wherever
+ * they move; a row without one does while its own text is unchanged, because an edited
+ * one may just as well be a new row in the same place. Rows `next` lacks stay deleted.
+ */
+export function keepUnknown(
+  fields: ContentField[],
+  stored: unknown,
+  next: ContentObject,
+  keep: KeepUnknown = KEEP_ALL
+): ContentObject {
+  if (!isPlainObject(stored)) return next
+  const declared = new Map(
+    fields.filter(isStored).map((field) => [field.key, field])
+  )
+  const known = Object.entries(next).map(([key, value]) => {
+    const field = declared.get(key)
+    return [
+      key,
+      field && Object.hasOwn(stored, key)
+        ? keepInValue(field, stored[key], value, keep)
+        : value,
+    ]
+  })
+  const unknown = keep.fields
+    ? Object.entries(stored).filter(
+        ([key]) => !declared.has(key) && !Object.hasOwn(next, key)
+      )
+    : []
+  return Object.fromEntries([...known, ...unknown])
 }

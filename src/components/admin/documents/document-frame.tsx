@@ -108,6 +108,9 @@ function StatusBadge({ state }: { state: DocumentState }) {
         <Badge>Chưa xuất bản lần nào</Badge>
       )}
       {state.hasChanges && <Badge tone='warning'>Bản nháp chưa xuất bản</Badge>}
+      {!state.hasChanges && state.hasHiddenChanges && (
+        <Badge>Website còn bản nháp riêng</Badge>
+      )}
     </>
   )
 }
@@ -146,7 +149,7 @@ export function DocumentFrame<Input extends FieldValues, Output>({
   const canPublish = state.hasChanges && !f.dirty && !f.saving
   const reader: DocumentReader = definition.isInternal
     ? 'panel'
-    : definition.tabs
+    : definition.tabs && definition.contentLayer !== 'base'
     ? 'website'
     : 'app'
 

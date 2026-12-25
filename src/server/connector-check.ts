@@ -1,8 +1,13 @@
 import 'server-only'
 import { connectorType } from '~/lib/connectors'
-import { appBackend, appFetch, isAppBackendError } from './app-backend/client'
+import {
+  appBackend,
+  checkAppKey,
+  isAppBackendError,
+} from './app-backend/client'
 import type { Database } from './db/types'
 import { contentAddresses } from './delivery'
+import { getServerEnv, getSupabaseConnection } from './env'
 import { readConnectorSecret } from './repositories/connectors'
 import type { Connector } from './repositories/connectors'
 import { checkSite } from './sites'
@@ -15,12 +20,10 @@ export interface CheckResult {
 
 const fail = (message: string): CheckResult => ({ ok: false, message })
 
-/** Asks the app's Supabase project for one user, which only a Secret key may do */
+/** Whether the app's Supabase project takes this key as its Secret key */
 async function checkSupabase(url: string, key: string): Promise<CheckResult> {
   try {
-    await appFetch(appBackend(url, key), '/auth/v1/admin/users', {
-      query: { page: '1', per_page: '1' },
-    })
+    await checkAppKey(appBackend(url, key))
     return { ok: true, message: 'Kết nối hoạt động.' }
   } catch (error) {
     if (!isAppBackendError(error)) throw error
@@ -45,6 +48,9 @@ export async function checkConnector(
   }
   const url = connector.config.url ?? ''
   return connector.type === 'website'
-    ? checkSite(url, secret, await contentAddresses(db, connector))
+    ? checkSite(url, secret, {
+        files: await contentAddresses(db, connector),
+        database: getSupabaseConnection(getServerEnv()).url,
+      })
     : checkSupabase(url, secret)
 }

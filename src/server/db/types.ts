@@ -28,6 +28,9 @@ export type TableName =
   | 'documents'
   | 'revisions'
   | 'audit_logs'
+  | 'settings'
+  | 'variables'
+  | 'files'
   | 'schema_migrations'
 
 /** Writes that must reach several tables or none, each one Postgres function */

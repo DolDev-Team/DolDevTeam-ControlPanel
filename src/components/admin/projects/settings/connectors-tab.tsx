@@ -34,6 +34,7 @@ import {
 import type { ConnectorForm } from '~/lib/connectors'
 import type { Connector } from '~/server/repositories/connectors'
 import type { Environment } from '~/server/repositories/projects'
+import { ConnectSupabaseDialog } from '../connect-supabase'
 import { ExpiryBadge } from '../expiry-badge'
 
 /** Select holds text only, and null is what a connection stores for every environment */
@@ -41,6 +42,7 @@ const EVERY_ENVIRONMENT = '*'
 
 type Action =
   | { kind: 'edit'; row: Connector | null }
+  | { kind: 'supabase' }
   | { kind: 'delete'; row: Connector }
 
 function emptyConfig(typeId: string): Record<string, string | null> {
@@ -288,10 +290,22 @@ export function ConnectorsTab({
   }
 
   const add = canManage && (
-    <Button size='sm' onClick={() => action.show({ kind: 'edit', row: null })}>
-      <Plus aria-hidden strokeWidth={1.75} />
-      Thêm kết nối
-    </Button>
+    <div className='flex flex-wrap gap-2'>
+      <Button
+        size='sm'
+        disabled={!canStoreSecrets || environments.length === 0}
+        onClick={() => action.show({ kind: 'supabase' })}
+      >
+        Nối Supabase tự động
+      </Button>
+      <Button
+        size='sm'
+        onClick={() => action.show({ kind: 'edit', row: null })}
+      >
+        <Plus aria-hidden strokeWidth={1.75} />
+        Thêm kết nối
+      </Button>
+    </div>
   )
   const current = action.state?.value
   const open = action.state?.open ?? false
@@ -413,6 +427,16 @@ export function ConnectorsTab({
         </div>
       </FormSection>
 
+      {current?.kind === 'supabase' && (
+        <ConnectSupabaseDialog
+          key={key}
+          open={open}
+          onClose={action.hide}
+          slug={slug}
+          environments={environments}
+          actorEmail={actorEmail}
+        />
+      )}
       {current?.kind === 'edit' && (
         <ConnectorDialog
           key={key}

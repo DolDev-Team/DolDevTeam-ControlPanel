@@ -5,10 +5,10 @@ import { AppProblem } from '~/components/admin/app-backend/app-problem'
 import { AppValueText } from '~/components/admin/app-data/app-value'
 import { AppleGuide } from '~/components/admin/app-users/apple-guide'
 import { AppleSecret } from '~/components/admin/app-users/apple-secret'
+import { AppUsersSetup } from '~/components/admin/app-users/setup'
 import { UserHeader } from '~/components/admin/app-users/user-header'
 import { UsersList } from '~/components/admin/app-users/users-list'
 import type { UserExtra } from '~/components/admin/app-users/users-list'
-import { CopyBlock } from '~/components/admin/setup/copy-block'
 import {
   environmentApi,
   moduleHref,
@@ -51,6 +51,7 @@ import {
 import { listAudit } from '~/server/repositories/audit'
 import { listConnectors } from '~/server/repositories/connectors'
 import { appData } from '../app-data/manifest'
+import { sqlProblem } from '../app-data/page'
 import { ModuleNav, modulePageHref } from '../documents-page'
 import type { ModuleLink } from '../documents-page'
 import type { ModulePageProps } from '../pages'
@@ -153,7 +154,7 @@ async function UsersPage(page: ModulePageProps) {
         await readableTables(page),
         found.users
       )
-      return { ...found, extras, host: new URL(backend.url).host }
+      return { ...found, extras, url: backend.url }
     })()
   )
   if (problem) {
@@ -167,14 +168,16 @@ async function UsersPage(page: ModulePageProps) {
       </>
     )
   }
-  const { users, total, searchedNames, extras, host } = value
+  const { users, total, searchedNames, extras, url } = value
   const keep: Record<string, string> = { env: environment.key }
   const canEdit = mayEdit(page)
   return (
     <>
       <UsersList
         title={module.name}
-        description={`Tài khoản đăng nhập của ${project.name}, đọc thẳng từ Supabase của app (${host}).`}
+        description={`Tài khoản đăng nhập của ${
+          project.name
+        }, đọc thẳng từ Supabase của app (${new URL(url).host}).`}
         actions={actionsOf(page)}
         canEdit={canEdit}
         users={users}
@@ -212,14 +215,12 @@ async function UsersPage(page: ModulePageProps) {
           <summary className='adm-link cursor-pointer text-[13px] leading-5'>
             Hàm hỗ trợ trong cơ sở dữ liệu của app
           </summary>
-          <div className='mt-3 grid gap-3'>
-            <p className='adm-help'>
-              Supabase không có sẵn việc tìm theo tên và thu hồi phiên. Đoạn SQL
-              này thêm hai hàm chỉ Secret key gọi được. Chạy một lần trong SQL
-              Editor của app; hàm nào app đã có thì được giữ nguyên.
-            </p>
-            <CopyBlock label='SQL cho Supabase của app' text={APP_USERS_SQL} />
-          </div>
+          <AppUsersSetup
+            sql={APP_USERS_SQL}
+            path={`${actionsOf(page).api}/setup`}
+            actorEmail={page.admin.email}
+            problem={await sqlProblem(db, url)}
+          />
         </details>
       )}
     </>

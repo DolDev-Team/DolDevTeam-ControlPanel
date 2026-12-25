@@ -1,6 +1,8 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { keepUnknown, tabFields } from '~/lib/content-fields'
+import type { ContentObject } from '~/lib/content-fields'
 import { stableJson } from '~/lib/objects'
 import type { DocumentDef } from '~/modules/types'
 import { isDbError } from '../db/errors'
@@ -35,6 +37,8 @@ export interface DocumentState {
   updatedBy: string | null
   /** The draft differs from what apps get */
   hasChanges: boolean
+  /** So do parts of it that no form here shows, which are published along with the rest */
+  hasHiddenChanges: boolean
 }
 
 const documentRow = z.object({
@@ -87,6 +91,7 @@ function toState(
       updatedAt: null,
       updatedBy: null,
       hasChanges: false,
+      hasHiddenChanges: false,
     }
   }
   const draft = definition.read(row.draft)
@@ -102,7 +107,31 @@ function toState(
     updatedAt: row.updatedAt,
     updatedBy: row.updatedBy,
     hasChanges: stableJson(draft) !== stableJson(published ?? definition.empty),
+    // The same draft with what each side holds beyond it, so only that can differ
+    hasHiddenChanges:
+      stableJson(withUnknown(definition, draft, row.draft)) !==
+      stableJson(withUnknown(definition, draft, row.published)),
   }
+}
+
+/**
+ * A value on its way to the database or the public file, with what `stored` holds and
+ * this code does not declare put back: the website's own admin edits the same documents
+ * and knows more of them. `live` is what is published, and only gives fields that are
+ * missing altogether, for drafts that lost some before this was done.
+ *
+ * Settings per platform, and what only this panel reads, have no other editor.
+ */
+function withUnknown(
+  { tabs, isInternal }: DocumentDef,
+  value: unknown,
+  stored: unknown,
+  live?: unknown
+): unknown {
+  if (!tabs || isInternal) return value
+  const fields = tabFields(tabs)
+  const kept = keepUnknown(fields, stored, value as ContentObject)
+  return keepUnknown(fields, live, kept, { fields: true, options: false })
 }
 
 async function findRow(
@@ -174,32 +203,41 @@ export interface LiveDocument {
 /**
  * What one environment has out in the world, or with 'draft' what it would have if
  * every draft were published now. A document nobody published is not there at all: what
- * reads it uses its own defaults. One that only this panel reads never is.
+ * reads it uses its own defaults. One that only this panel reads never is. One this
+ * panel does not declare goes out as it is stored, in modules `mayHaveOthers` allows.
  */
 export async function listLiveDocuments(
   db: Database,
   definitionOf: (module: string, key: string) => DocumentDef | undefined,
   environmentId: string,
-  which: 'published' | 'draft' = 'published'
+  which: 'published' | 'draft' = 'published',
+  mayHaveOthers: (module: string) => boolean = () => false
 ): Promise<LiveDocument[]> {
   const rows = await db.select('documents', {
     where: { environment_id: environmentId },
   })
   return parseRows('documents', rows, parseDocument).rows.flatMap((row) => {
     const definition = definitionOf(row.module, row.key)
-    if (!definition || definition.isInternal) return []
-    const { draft, published, publishedNumber, publishedAt } = toState(
-      definition,
-      row
-    )
-    if (which === 'published' && publishedNumber === 0) return []
+    if (definition ? definition.isInternal : !mayHaveOthers(row.module)) {
+      return []
+    }
+    const isDraft = which === 'draft'
+    if (!isDraft && row.publishedNumber === 0) return []
+    const stored = isDraft ? row.draft : row.published
     return [
       {
         module: row.module,
         key: row.key,
-        number: publishedNumber,
-        publishedAt,
-        value: which === 'draft' ? draft : published,
+        number: row.publishedNumber,
+        publishedAt: row.publishedAt,
+        value: definition
+          ? withUnknown(
+              definition,
+              definition.read(stored),
+              stored,
+              isDraft ? row.published : undefined
+            )
+          : stored,
       },
     ]
   })
@@ -248,11 +286,13 @@ export async function saveDraft(
       throw error
     }
   } else {
+    // Should it change after this read, the condition below refuses the save
+    const stored = await findRow(db, address)
     ;[row] = await db.update(
       'documents',
       { ...where, updated_at: expectedUpdatedAt },
       {
-        draft: value,
+        draft: withUnknown(definition, value, stored?.draft, stored?.published),
         updated_at: nextTimestamp(expectedUpdatedAt),
         updated_by: actor.name,
       }
@@ -327,7 +367,20 @@ export async function publishDraft(
       'Bản nháp có giá trị không còn hợp lệ với quy tắc hiện tại, hãy sửa rồi lưu lại'
     )
   }
-  return publishValue(db, address, state.id, parsed.data, null, write)
+  const stored = await findRow(db, address)
+  return publishValue(
+    db,
+    address,
+    state.id,
+    withUnknown(
+      address.definition,
+      parsed.data,
+      stored?.draft,
+      stored?.published
+    ),
+    null,
+    write
+  )
 }
 
 const revisionRow = z.object({
@@ -401,11 +454,12 @@ export async function restoreRevision(
       'Bản này không còn hợp lệ với quy tắc hiện tại, hãy sửa tay thay vì khôi phục'
     )
   }
+  const stored = await findRow(db, address)
   return publishValue(
     db,
     address,
     documentId,
-    parsed.data,
+    withUnknown(definition, parsed.data, revision.value, stored?.published),
     revision.number,
     write
   )

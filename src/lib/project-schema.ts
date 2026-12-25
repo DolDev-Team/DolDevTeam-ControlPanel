@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { stepUpShape } from './auth-schema'
 import { slugify } from './fold'
 import { PLATFORMS } from './platforms'
 import { expectedUpdatedAt, httpUrl } from './schema'
@@ -94,6 +95,90 @@ const environmentList = z
 
 const moduleIds = z.array(z.string().min(1).max(40)).max(50)
 
+/** Where the Supabase project of an app comes from. `later` connects nothing */
+export const SUPABASE_SOURCES = ['later', 'account', 'paste'] as const
+export type SupabaseSource = (typeof SUPABASE_SOURCES)[number]
+
+/** https, or this machine while developing */
+function isSupabaseAddress(value: string): boolean {
+  if (!httpUrl.safeParse(value).success) return false
+  const { protocol, hostname } = new URL(value)
+  return protocol === 'https:' || ['localhost', '127.0.0.1'].includes(hostname)
+}
+
+/**
+ * One Supabase project for one environment: picked from the account, or its address and
+ * Secret key pasted. What the chosen way does not use is dropped, so a key typed and
+ * then abandoned is never sent.
+ */
+const supabaseInput = z
+  .object({
+    source: z.enum(SUPABASE_SOURCES),
+    /** The key of the environment it serves: one, never all of them in silence */
+    environment: z.string().max(40),
+    ref: z.string().trim().max(40).nullish(),
+    url: z.string().trim().max(500).nullish(),
+    secret: z.string().trim().max(4000).nullish(),
+    /** Also declare every table, read only, so Dữ liệu app opens right away */
+    readTables: z.boolean(),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    const issue = (path: string, message: string) =>
+      context.addIssue({ code: z.ZodIssueCode.custom, path: [path], message })
+    if (value.source === 'later') return
+    if (!value.environment) issue('environment', 'Hãy chọn một môi trường')
+    if (value.source === 'account') {
+      if (!value.ref) issue('ref', 'Hãy chọn một project Supabase')
+      return
+    }
+    if (!value.url) issue('url', 'Hãy nhập Project URL')
+    else if (!isSupabaseAddress(value.url)) {
+      issue('url', 'Địa chỉ phải bắt đầu bằng https://')
+    }
+    if (!value.secret) issue('secret', 'Hãy nhập Secret key')
+    else if (value.secret.startsWith('sb_publishable_')) {
+      issue('secret', 'Đây là publishable key. Hãy dùng Secret key')
+    }
+  })
+  .transform((value) => ({
+    ...value,
+    ref: value.source === 'account' ? value.ref ?? null : null,
+    url: value.source === 'paste' ? value.url ?? null : null,
+    secret: value.source === 'paste' ? value.secret ?? null : null,
+  }))
+
+export type SupabaseForm = z.input<typeof supabaseInput>
+export type SupabaseInput = z.output<typeof supabaseInput>
+
+/** The boxes before anyone typed in them */
+export function emptySupabase(
+  source: SupabaseSource,
+  environments: { key: string }[]
+): SupabaseForm {
+  const keys = environments.map(({ key }) => key)
+  return {
+    source,
+    environment: keys.includes('production') ? 'production' : keys[0] ?? '',
+    ref: null,
+    url: null,
+    secret: null,
+    readTables: true,
+  }
+}
+
+/** Connects a project that exists already. The address says which environment */
+export const provisionSchema = z
+  .object({ ...stepUpShape, supabase: supabaseInput })
+  .strict()
+  .refine(({ supabase }) => supabase.source !== 'later', {
+    path: ['supabase', 'source'],
+    message: 'Hãy chọn cách nối',
+  })
+
+export type ProvisionForm = z.input<typeof provisionSchema>
+export type ProvisionRequest = z.output<typeof provisionSchema>
+
 export const newProjectSchema = z
   .object({
     name: projectName,
@@ -103,8 +188,20 @@ export const newProjectSchema = z
     platforms: platformList,
     environments: environmentList,
     modules: moduleIds,
+    supabase: supabaseInput.optional(),
+    /** Asked for only when a Supabase project is connected along the way */
+    currentPassword: z.string().max(256).optional(),
   })
   .strict()
+  .superRefine(({ supabase, environments, currentPassword }, context) => {
+    if (!supabase || supabase.source === 'later') return
+    const issue = (path: string[], message: string) =>
+      context.addIssue({ code: z.ZodIssueCode.custom, path, message })
+    if (!environments.some(({ key }) => key === supabase.environment)) {
+      issue(['supabase', 'environment'], 'Hãy chọn một môi trường')
+    }
+    if (!currentPassword) issue(['currentPassword'], 'Hãy nhập mật khẩu')
+  })
 
 export type NewProjectForm = z.input<typeof newProjectSchema>
 export type NewProject = z.output<typeof newProjectSchema>
@@ -146,5 +243,7 @@ export const newClientKeySchema = z
     environmentId: z.string().min(1).max(128),
     kind: z.enum(CLIENT_KEY_KINDS),
     name: z.string().trim().min(1, 'Hãy đặt tên để nhận ra khoá này').max(60),
+    // Only a server key asks for it
+    currentPassword: z.string().max(256).optional(),
   })
   .strict()

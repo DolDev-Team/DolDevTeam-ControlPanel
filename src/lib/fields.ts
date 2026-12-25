@@ -3,6 +3,8 @@ import { isPlainObject, stableJson } from './objects'
 import type { Layer, Platform } from './platforms'
 import { PLATFORMS } from './platforms'
 import { httpUrl } from './schema'
+import { parseTimestamp } from './timestamps'
+import { VERSION_MESSAGE, isVersion } from './versions'
 
 /**
  * Settings described as data. One description gives the form, the check on the
@@ -22,6 +24,9 @@ export interface TextFieldDef extends FieldBase {
   type: 'text'
   maxLength?: number
   placeholder?: string
+  multiline?: boolean
+  /** A shape of its own, with the sentence shown when it does not fit */
+  pattern?: { test: RegExp; message: string }
 }
 
 export interface UrlFieldDef extends FieldBase {
@@ -46,34 +51,136 @@ export interface SelectFieldDef extends FieldBase {
   options: { value: string; label: string }[]
 }
 
+/** An instant, kept as UTC ISO text and typed in the zone of whoever is looking */
+export interface DateTimeFieldDef extends FieldBase {
+  type: 'datetime'
+}
+
+/** `1.2` or `1.2.3`, compared with `compareVersions` */
+export interface VersionFieldDef extends FieldBase {
+  type: 'version'
+  placeholder?: string
+}
+
+/** A whole number from 0 to 100 */
+export interface PercentageFieldDef extends FieldBase {
+  type: 'percentage'
+}
+
 export type FieldDef =
   | TextFieldDef
   | UrlFieldDef
   | NumberFieldDef
   | BooleanFieldDef
   | SelectFieldDef
+  | DateTimeFieldDef
+  | VersionFieldDef
+  | PercentageFieldDef
 
 export type FieldValue = string | number | boolean
 export type FieldValues = Record<string, FieldValue | null | undefined>
 
 const TEXT_MAX = 2000
 
+const INTEGER_MESSAGE = 'Hãy nhập một số nguyên'
+export const DATETIME_MESSAGE = 'Hãy chọn đủ ngày và giờ'
+
+/** What a datetime-local box holds: a time that names no zone */
+const LOCAL_INPUT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/
+
+function pad(value: number, length = 2): string {
+  return String(value).padStart(length, '0')
+}
+
+/** An instant as a datetime-local box shows it, in the zone of this machine */
+export function toLocalInput(value: unknown): string {
+  const instant = typeof value === 'string' ? parseTimestamp(value) : null
+  if (instant === null) return ''
+  const date = new Date(instant)
+  const day = [
+    pad(date.getFullYear(), 4),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+  ].join('-')
+  return `${day}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+/** The instant a datetime-local box means in the zone of this machine, or null */
+export function fromLocalInput(text: string): string | null {
+  if (!LOCAL_INPUT.test(text)) return null
+  const date = new Date(text)
+  return Number.isNaN(date.getTime())
+    ? null
+    : parseTimestamp(date.toISOString())
+}
+
+/**
+ * Vietnam's time, named, wherever this runs: the log and the history are worded on a
+ * server in another zone, and have to read the same as the dialog in the browser.
+ */
+const TEAM_CLOCK = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  hourCycle: 'h23',
+  hour: '2-digit',
+  minute: '2-digit',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+
+/** '08:00, 25/12/2026 (giờ Việt Nam)'. Text that is not an instant stays as it is */
+export function formatInstant(value: string): string {
+  const instant = parseTimestamp(value)
+  if (instant === null) return value
+  const part = Object.fromEntries(
+    TEAM_CLOCK.formatToParts(new Date(instant)).map((item) => [
+      item.type,
+      item.value,
+    ])
+  )
+  return `${part.hour}:${part.minute}, ${part.day}/${part.month}/${part.year} (giờ Việt Nam)`
+}
+
+/** Whether an end does not come after its start. False while either is missing */
+export function endsTooEarly(start: unknown, end: unknown): boolean {
+  if (typeof start !== 'string' || typeof end !== 'string') return false
+  const from = parseTimestamp(start)
+  const to = parseTimestamp(end)
+  return from !== null && to !== null && Date.parse(to) <= Date.parse(from)
+}
+
 /** The check for one filled-in field */
 export function fieldSchema(field: FieldDef): z.ZodType<FieldValue> {
   switch (field.type) {
-    case 'text':
-      return z
+    case 'text': {
+      const text = z
         .string()
         .trim()
         .min(1)
         .max(field.maxLength ?? TEXT_MAX)
+      return field.pattern
+        ? text.regex(field.pattern.test, field.pattern.message)
+        : text
+    }
     case 'url':
       return httpUrl
+    case 'datetime':
+      return z
+        .string()
+        .trim()
+        .refine((value) => parseTimestamp(value) !== null, {
+          message: DATETIME_MESSAGE,
+        })
+        .transform((value) => parseTimestamp(value) ?? value)
+    case 'version':
+      return z.string().trim().refine(isVersion, { message: VERSION_MESSAGE })
+    case 'percentage':
+      return z.number().int(INTEGER_MESSAGE).min(0).max(100)
     case 'integer':
     case 'number': {
       let schema = z.number().finite()
       if (field.type === 'integer') {
-        schema = schema.int('Hãy nhập một số nguyên')
+        schema = schema.int(INTEGER_MESSAGE)
       }
       if (field.min !== undefined) schema = schema.min(field.min)
       if (field.max !== undefined) schema = schema.max(field.max)
@@ -118,8 +225,53 @@ export interface LayeredFormValues {
 
 export type LayeredSchema = z.ZodType<Layered, z.ZodTypeDef, LayeredFormValues>
 
+/** A refusal of one field, by its key */
+export interface FieldIssue {
+  key: string
+  message: string
+}
+
+/** What no single field can check, going by everything one platform ends up with */
+export type FieldRules = (
+  values: Record<string, FieldValue | undefined>,
+  issue: (found: FieldIssue) => void
+) => void
+
+/**
+ * What the rules refuse, and on which layer to say so. A fault the common value already
+ * has is shown there, once; one that a platform's own value causes, on that platform.
+ */
+export function layeredIssues(
+  rules: FieldRules,
+  value: Layered
+): (FieldIssue & { layer: Layer })[] {
+  const check = (values: Record<string, FieldValue>): FieldIssue[] => {
+    const found: FieldIssue[] = []
+    rules(values, (issue) => found.push(issue))
+    return found
+  }
+  // After a field was refused the value comes here untidied, still holding null
+  const base = filledIn(value.base)
+  const common = check(base)
+  const issues = new Map<string, FieldIssue & { layer: Layer }>()
+  for (const platform of PLATFORMS) {
+    const own = filledIn(value.overrides[platform] ?? {})
+    for (const { key, message } of check({ ...base, ...own })) {
+      const isCommon =
+        !Object.hasOwn(own, key) &&
+        common.some((item) => item.key === key && item.message === message)
+      const layer = isCommon ? 'base' : platform
+      issues.set(`${layer}.${key}.${message}`, { layer, key, message })
+    }
+  }
+  return [...issues.values()]
+}
+
 /** The check for a whole layered value. Empty fields and empty platforms go */
-export function layeredSchema(fields: FieldDef[]): LayeredSchema {
+export function layeredSchema(
+  fields: FieldDef[],
+  rules?: FieldRules
+): LayeredSchema {
   const layer = z
     .object(
       Object.fromEntries(
@@ -143,9 +295,17 @@ export function layeredSchema(fields: FieldDef[]): LayeredSchema {
       }
       return kept
     })
-  return z
-    .object({ base: layer, overrides })
-    .strict() as unknown as LayeredSchema
+  const whole = z.object({ base: layer, overrides }).strict()
+  if (!rules) return whole as unknown as LayeredSchema
+  return whole.superRefine((value, context) => {
+    for (const { layer: at, key, message } of layeredIssues(rules, value)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: at === 'base' ? ['base', key] : ['overrides', at, key],
+        message,
+      })
+    }
+  }) as unknown as LayeredSchema
 }
 
 /** Every field of every shown platform present, so a form can tell what changed */
@@ -263,10 +423,11 @@ export function formatFieldValue(
     return field.options.find((o) => o.value === value)?.label ?? String(value)
   }
   if (typeof value === 'number') {
+    if (field?.type === 'percentage') return `${value}%`
     const text = value.toLocaleString('vi-VN')
     const unit =
       field?.type === 'integer' || field?.type === 'number' ? field.unit : null
     return unit ? `${text} ${unit}` : text
   }
-  return value
+  return field?.type === 'datetime' ? formatInstant(value) : value
 }

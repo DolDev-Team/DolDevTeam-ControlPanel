@@ -12,12 +12,15 @@ import type {
 /** States worth interrupting for. A file nobody could check is not one of them */
 const PROBLEMS: Partial<Record<DeliveryState, string>> = {
   behind:
-    'Bản đã xuất bản chưa tới nơi app và website đọc. Chúng vẫn đang dùng bản trước đó.',
+    'Tệp nội dung đang cũ hơn bản đã xuất bản. App và website đọc tệp này vẫn thấy bản trước. Website đọc thẳng cơ sở dữ liệu thì đã hiện bản mới.',
   missing:
-    'Bản đã xuất bản chưa tới nơi app và website đọc. Chúng đang dùng nội dung có sẵn của mình.',
+    'Chưa có tệp nội dung. App và website đọc tệp này đang dùng nội dung có sẵn của mình. Website đọc thẳng cơ sở dữ liệu thì đã hiện bản mới.',
   no_key:
-    'Môi trường này không còn khoá công khai nào, nên app và website không đọc được nội dung. Hãy tạo một khoá trong Cài đặt project.',
+    'Môi trường này không còn khoá công khai nào, nên app và website không đọc được tệp nội dung. Hãy tạo một khoá trong Cài đặt project.',
 }
+
+/** What the button next to it does */
+const RESEND_HINT = 'Bấm Gửi lại để ghi lại tệp.'
 
 /** Says where a release got stuck, whoever published it */
 export function reportDelivery(report: DeliveryReport | null): void {
@@ -25,7 +28,7 @@ export function reportDelivery(report: DeliveryReport | null): void {
   const { problem, sites } = report
   if (problem) {
     toast({
-      title: 'Đã xuất bản, nhưng chưa tới nơi đọc',
+      title: 'Đã xuất bản, nhưng chưa ghi được tệp nội dung',
       description: problem,
       tone: 'danger',
     })
@@ -41,8 +44,9 @@ export function reportDelivery(report: DeliveryReport | null): void {
 }
 
 /**
- * A line that is only there when apps and websites cannot read what is published. The
- * server compares the two each time, so it is right whatever happened earlier.
+ * A line that is only there when the file apps and websites read is not what is
+ * published, also after a release from the website's own admin, which does not write it.
+ * The server compares the two each time, so it is right whatever happened earlier.
  */
 export function DeliveryStatus({
   path,
@@ -76,6 +80,7 @@ export function DeliveryStatus({
 
   const problem = state && publishedNumber > 0 ? PROBLEMS[state] : undefined
   if (!problem) return null
+  const mayResend = canResend && state !== 'no_key'
 
   const resend = async () => {
     setSending(true)
@@ -110,8 +115,10 @@ export function DeliveryStatus({
         strokeWidth={1.75}
         className='h-4 w-4 shrink-0 text-[color:var(--warn)]'
       />
-      <span className='min-w-0 flex-1 basis-60'>{problem}</span>
-      {canResend && state !== 'no_key' && (
+      <span className='min-w-0 flex-1 basis-60'>
+        {mayResend ? `${problem} ${RESEND_HINT}` : problem}
+      </span>
+      {mayResend && (
         <Button size='sm' loading={sending} onClick={() => void resend()}>
           Gửi lại
         </Button>

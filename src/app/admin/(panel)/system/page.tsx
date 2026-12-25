@@ -1,15 +1,24 @@
 import { CopyBlock } from '~/components/admin/setup/copy-block'
 import { RecheckButton } from '~/components/admin/setup/recheck-button'
 import { SYSTEM_HREF } from '~/components/admin/shell/nav'
+import { AccessTokenSection } from '~/components/admin/system/access-token-section'
+import { MigrateButton } from '~/components/admin/system/migrate-button'
 import { Badge } from '~/components/admin/ui/badge'
 import { FormSection } from '~/components/admin/ui/field'
 import { PageHeader } from '~/components/admin/ui/page-header'
 import { RelativeTime } from '~/components/admin/ui/relative-time'
 import { MODULES } from '~/modules/registry'
 import { requireAdmin } from '~/server/auth/guard'
+import { getDb, isDbError } from '~/server/db'
 import { migrationSql } from '~/server/db/migrations'
 import { getEnvChecklist, getServerEnv } from '~/server/env'
-import { SETUP_STEPS, getPanelStatus } from '~/server/status'
+import {
+  SETUP_STEPS,
+  getPanelStatus,
+  loadAccessTokenStatus,
+  loadMigrateAccess,
+} from '~/server/status'
+import type { AccessTokenStatus } from '~/server/status'
 
 export const metadata = { title: 'Hệ thống' }
 
@@ -19,6 +28,8 @@ const ENV_HELP: Record<string, string> = {
   SUPABASE_SECRET_KEY: 'Secret key của project đó.',
   SUPABASE_SERVICE_ROLE_KEY:
     'Tên cũ của Secret key. Không cần khi đã có SUPABASE_SECRET_KEY.',
+  SUPABASE_ACCESS_TOKEN:
+    'Không bắt buộc. Để trang quản trị tự chạy SQL và nối project mới. Có thể lưu ở ngay trang này thay cho biến.',
   APP_ENCRYPTION_KEY:
     'Mã hoá bí mật của các kết nối. Mất khoá này là phải nhập lại mọi bí mật.',
   ADMIN_EMAIL: 'Chỉ dùng để tạo chủ sở hữu đầu tiên.',
@@ -29,12 +40,27 @@ const ENV_HELP: Record<string, string> = {
   CRON_SECRET: 'Dành cho việc chạy theo lịch, chưa dùng ở giai đoạn này.',
 }
 
+/** null when it cannot be read: this page must open to say what is wrong */
+async function readTokenStatus(): Promise<AccessTokenStatus | null> {
+  try {
+    return await loadAccessTokenStatus(await getDb())
+  } catch (error) {
+    if (!isDbError(error)) throw error
+    return null
+  }
+}
+
 /** The panel's own health, for owners */
 export default async function SystemPage() {
-  await requireAdmin({ path: SYSTEM_HREF, ownerOnly: true })
+  const admin = await requireAdmin({ path: SYSTEM_HREF, ownerOnly: true })
   const status = await getPanelStatus({ signedIn: true })
   const step = SETUP_STEPS[status.state]
   const healthy = status.state === 'ready'
+  const schemaBehind = status.state === 'schema_behind'
+  const [token, migrateAccess] = await Promise.all([
+    readTokenStatus(),
+    schemaBehind ? loadMigrateAccess(status) : null,
+  ])
   const rows = [
     {
       label: 'Cấu trúc dữ liệu',
@@ -73,7 +99,9 @@ export default async function SystemPage() {
       />
       <div>
         <FormSection title='Cơ sở dữ liệu'>
-          {!healthy && <p className='text-[14px] leading-6'>{step.action}</p>}
+          {!healthy && !schemaBehind && (
+            <p className='text-[14px] leading-6'>{step.action}</p>
+          )}
           <dl className='grid gap-3 text-[14px] leading-5'>
             {rows.map(({ label, value }) => (
               <div
@@ -91,7 +119,37 @@ export default async function SystemPage() {
               </dd>
             </div>
           </dl>
+          {schemaBehind && (
+            <div className='grid gap-4 border-t border-border pt-5'>
+              {migrateAccess && (
+                <div className='flex flex-wrap items-center justify-between gap-3'>
+                  <p className='min-w-0 flex-1 basis-60 text-[14px] leading-6'>
+                    Trang quản trị tự chạy được đoạn SQL dưới đây.
+                  </p>
+                  <MigrateButton access={migrateAccess} email={admin.email} />
+                </div>
+              )}
+              <CopyBlock
+                label='SQL cần chạy'
+                text={migrationSql(status.schemaVersion ?? 0)}
+                copyLabel='Sao chép SQL'
+              >
+                <p className='adm-help'>
+                  {migrateAccess ? 'Hoặc tự làm: mở' : 'Mở'} SQL Editor của
+                  Supabase, dán đoạn này, bấm Run rồi tải lại trang.
+                </p>
+              </CopyBlock>
+            </div>
+          )}
         </FormSection>
+
+        {token && (
+          <AccessTokenSection
+            token={token}
+            canSave={status.canStoreSecrets && !schemaBehind}
+            email={admin.email}
+          />
+        )}
 
         <FormSection
           title='Biến môi trường'

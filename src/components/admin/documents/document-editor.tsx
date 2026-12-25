@@ -13,8 +13,9 @@ import type {
   FieldValue,
   Layered,
   LayeredFormValues,
+  LayeredSchema,
 } from '~/lib/fields'
-import { layeredSchema, toFormValues } from '~/lib/fields'
+import { toFormValues } from '~/lib/fields'
 import { PLATFORM_LABELS, layerLabel } from '~/lib/platforms'
 import type { Layer, Platform } from '~/lib/platforms'
 import { findDocument } from '~/modules/registry'
@@ -83,7 +84,7 @@ export function DocumentEditor({
 
   const f = useAdminForm<LayeredFormValues, LayeredFormValues>({
     // Back to the form's own shape, so an emptied box reads as unchanged after a save
-    schema: layeredSchema(fields).transform((value) =>
+    schema: (definition.schema as unknown as LayeredSchema).transform((value) =>
       toFormValues(fields, platforms, value)
     ),
     initial: toFormValues(fields, platforms, state.draft as Layered),

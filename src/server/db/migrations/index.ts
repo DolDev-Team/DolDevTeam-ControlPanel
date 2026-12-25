@@ -2,6 +2,10 @@ import 'server-only'
 import { isDbError } from '../errors'
 import type { Database } from '../types'
 import { sql as initialSql, version as initialVersion } from './0001_initial'
+import {
+  sql as operationsSql,
+  version as operationsVersion,
+} from './0002_operations'
 
 export interface Migration {
   version: number
@@ -11,6 +15,7 @@ export interface Migration {
 /** In order. Each migration's SQL records its own version */
 export const MIGRATIONS: Migration[] = [
   { version: initialVersion, sql: initialSql },
+  { version: operationsVersion, sql: operationsSql },
 ]
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version

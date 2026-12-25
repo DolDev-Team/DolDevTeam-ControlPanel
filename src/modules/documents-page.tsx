@@ -117,10 +117,15 @@ export async function DocumentsModulePage({
       module: module.id,
       definition,
     }),
-    definition.tabs && !definition.isInternal ? listSites(page) : [],
+    // Only a website can preview: content for every platform is read by apps
+    definition.tabs &&
+    !definition.isInternal &&
+    definition.contentLayer !== 'base'
+      ? listSites(page)
+      : [],
   ])
   // Content has no value per platform: it is the web's, or it is everyone's
-  const only = definition.isInternal ? 'base' : 'web'
+  const only = definition.contentLayer ?? 'web'
   const layersFor = (action: 'write' | 'publish'): Layer[] =>
     coveredLayers(admin.access, `${module.id}.${action}`, project.id).filter(
       (layer) => !definition.tabs || layer === only

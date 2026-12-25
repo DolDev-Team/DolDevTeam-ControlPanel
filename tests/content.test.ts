@@ -12,6 +12,7 @@ import {
   diffContent,
   emptyObject,
   itemTitle,
+  keepUnknown,
   lockedIssues,
   objectSchema,
   pageList,
@@ -203,6 +204,144 @@ describe('reading', () => {
   test('what was read is read the same again', () => {
     const once = readObject(fields, { people: [{ name: 'A' }], days: ['tue'] })
     expect(readObject(fields, once)).toEqual(once)
+  })
+})
+
+describe('keeping what no field describes', () => {
+  const shop: ContentField[] = [
+    {
+      type: 'group',
+      key: 'page',
+      label: 'Trang',
+      fields: [
+        { type: 'localized', key: 'title', label: 'Tiêu đề' },
+        { type: 'image', key: 'photo', label: 'Ảnh', sized: true },
+      ],
+    },
+    {
+      type: 'list',
+      key: 'links',
+      label: 'Liên kết',
+      itemLabel: 'Liên kết',
+      of: {
+        type: 'group',
+        key: '',
+        label: 'Liên kết',
+        fields: [
+          {
+            type: 'select',
+            key: 'place',
+            label: 'Nơi',
+            options: [
+              { value: 'play', label: 'Play' },
+              { value: 'web', label: 'Web' },
+            ],
+          },
+          { type: 'text', key: 'url', label: 'Địa chỉ' },
+        ],
+      },
+    },
+    {
+      type: 'choices',
+      key: 'days',
+      label: 'Ngày',
+      options: [
+        { value: 'mon', label: 'Thứ Hai' },
+        { value: 'tue', label: 'Thứ Ba' },
+      ],
+    },
+    people,
+  ]
+  const photo = { url: '/a.png', width: 1, height: 1 }
+  const link = (place: string, url: string, extra: ContentObject = {}) => ({
+    place,
+    url,
+    ...extra,
+  })
+  const stored = {
+    page: {
+      title: { vi: 'Chào', en: 'Hi', ja: 'やあ' },
+      photo: { ...photo, blur: 'xyz' },
+      tone: 'calm',
+    },
+    links: [
+      link('play', '/play', { note: 1 }),
+      link('steam', '/steam', { note: 2 }),
+      link('web', '/web', { note: 3 }),
+    ],
+    days: ['mon', 'sun'],
+    people: [person('a', { age: 30 }), person('b', { age: 40 })],
+    tags: ['x'],
+  }
+  /** The stored value after a trip through a form that changes it */
+  const saved = (change: (form: any) => void = () => undefined): any => {
+    const form = structuredClone(readObject(shop, stored))
+    change(form)
+    return keepUnknown(shop, stored, form)
+  }
+
+  test('nothing is lost when nothing was changed', () => {
+    expect(saved()).toEqual(stored)
+    expect(keepUnknown(shop, null, readObject(shop, stored))).toEqual(
+      readObject(shop, stored)
+    )
+  })
+
+  test('a change stays, next to what was not shown', () => {
+    const next = saved((form) => {
+      form.page.title.vi = 'Xin chào'
+      form.days = ['tue']
+      form.people = [form.people[1], { ...form.people[0], name: 'An' }]
+    })
+    expect(next.page).toEqual({
+      ...stored.page,
+      title: { ...stored.page.title, vi: 'Xin chào' },
+    })
+    expect(next.days).toEqual(['tue', 'sun'])
+    expect(next.people).toEqual([
+      person('b', { age: 40 }),
+      person('a', { name: 'An', age: 30 }),
+    ])
+  })
+
+  test('what belonged to a row or a picture goes with it', () => {
+    const next = saved((form) => {
+      form.page.photo = { ...photo, url: '/b.png' }
+      form.people = [form.people[1], person('new')]
+      form.links = [form.links[2], form.links[0]]
+    })
+    expect(next.page.photo).toEqual({ ...photo, url: '/b.png' })
+    expect(next.people).toEqual([person('b', { age: 40 }), person('new')])
+    // Moved, and the one between them deleted
+    expect(next.links).toEqual([stored.links[2], stored.links[0]])
+  })
+
+  test('an edited row without an id keeps its choice, not its other fields', () => {
+    const edited = saved((form) => {
+      form.links[1].url = '/new'
+    })
+    expect(edited.links).toEqual([
+      stored.links[0],
+      link('steam', '/new'),
+      stored.links[2],
+    ])
+    const chosen = saved((form) => {
+      form.links[1].place = 'web'
+    })
+    expect(chosen.links[1]).toEqual(link('web', '/steam'))
+  })
+
+  test('an older version only fills in fields, and never undoes a choice', () => {
+    const draft = readObject(shop, {
+      ...stored,
+      links: [link('play', '/steam')],
+    })
+    const next = keepUnknown(shop, stored, draft, {
+      fields: true,
+      options: false,
+    })
+    expect(next).toMatchObject({ tags: ['x'], days: ['mon'] })
+    expect((next.links as ContentObject[])[0].place).toBe('play')
   })
 })
 

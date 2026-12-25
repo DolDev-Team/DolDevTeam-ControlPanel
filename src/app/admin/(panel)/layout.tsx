@@ -4,7 +4,7 @@ import { DraftScope } from '~/components/admin/ui/draft-scope'
 import { getCurrentAdmin } from '~/server/auth/guard'
 import { migrationSql } from '~/server/db/migrations'
 import { loadShell } from '~/server/panel-data'
-import { getPanelStatus } from '~/server/status'
+import { getPanelStatus, loadMigrateAccess } from '~/server/status'
 
 /**
  * The frame, never the guard: each page starts with requireAdmin or requireProject.
@@ -24,6 +24,8 @@ export default async function PanelLayout({
     getPanelStatus({ signedIn: true }),
   ])
   const schemaBehind = status.state === 'schema_behind'
+  const migrateAccess =
+    schemaBehind && admin.isOwner ? await loadMigrateAccess(status) : null
   return (
     <>
       <DraftScope userId={admin.id} />
@@ -32,6 +34,7 @@ export default async function PanelLayout({
         access={shell.access}
         projects={shell.projects}
         schemaBehind={schemaBehind}
+        migrateAccess={migrateAccess}
         pendingSql={
           schemaBehind && admin.isOwner
             ? migrationSql(status.schemaVersion ?? 0)

@@ -29,6 +29,7 @@ import { findProject, listEnvironments } from './repositories/projects'
 import type { Environment, Project } from './repositories/projects'
 import { hasUnstorableText, isRepositoryError } from './repositories/shared'
 import { isStorageError, storageHint } from './storage'
+import { isManagementError } from './supabase-management'
 
 /** `member` is anyone signed in. What they may touch is the route's own question */
 export type RouteAccess = 'public' | 'member' | 'owner'
@@ -469,6 +470,10 @@ function errorResponse(
       code: 'storage_unavailable',
       message: storageHint(error),
     })
+  }
+  if (isManagementError(error)) {
+    logFailure(request, `management ${error.code}`, error)
+    return failure(error.status, { code: error.code, message: error.message })
   }
   if (isAppBackendError(error)) {
     logFailure(request, `app backend ${error.code}`, error)

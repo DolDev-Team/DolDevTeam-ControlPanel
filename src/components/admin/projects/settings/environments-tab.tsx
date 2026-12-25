@@ -17,6 +17,7 @@ import {
   useDialogState,
 } from '~/components/admin/ui'
 import type { MenuEntry } from '~/components/admin/ui'
+import { MisplacedVariablesNotice } from '~/components/admin/variables/misplaced-notice'
 import { stepUpSchema } from '~/lib/auth-schema'
 import { environmentInput, newEnvironmentSchema } from '~/lib/project-schema'
 import type { Environment } from '~/server/repositories/projects'
@@ -84,6 +85,11 @@ export function EnvironmentsTab({
 
   return (
     <>
+      <MisplacedVariablesNotice
+        slug={slug}
+        environments={environments}
+        canManage={canManage}
+      />
       <FormSection
         title='Môi trường'
         description='Mỗi môi trường có cấu hình và khoá riêng. Môi trường được bảo vệ hỏi lại mật khẩu khi xuất bản.'

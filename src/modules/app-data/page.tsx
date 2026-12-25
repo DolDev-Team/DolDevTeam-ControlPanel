@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { AppProblem } from '~/components/admin/app-backend/app-problem'
 import { DeclarationImport } from '~/components/admin/app-backend/declaration-import'
+import { CreateTable } from '~/components/admin/app-data/create-table'
 import { RowsBrowser } from '~/components/admin/app-data/rows-browser'
 import type { FilterChip } from '~/components/admin/app-data/rows-browser'
 import {
@@ -21,10 +22,17 @@ import { formatAppValue, userColumn } from '~/lib/app-tables'
 import type { AppTable } from '~/lib/app-tables'
 import { countPages, readPage } from '~/lib/paging'
 import { can } from '~/lib/permissions'
-import { attempt, openAppBackend } from '~/server/app-backend/connection'
+import {
+  attempt,
+  openAppBackend,
+  pickAppConnector,
+} from '~/server/app-backend/connection'
 import { declaredTables } from '~/server/app-backend/declared'
 import { ROWS_PER_PAGE, listAppRows } from '~/server/app-backend/rows'
 import { findUserIds } from '~/server/app-backend/users'
+import type { Database } from '~/server/db/types'
+import { listConnectors } from '~/server/repositories/connectors'
+import { managementToken, projectRefOf } from '~/server/supabase-management'
 import { appUsers } from '../app-users/manifest'
 import {
   DocumentsModulePage,
@@ -37,7 +45,9 @@ import { tablesDocument } from './manifest'
 import { TABLE_TEMPLATES } from './templates'
 
 const ROWS = 'rows'
+const CREATE = 'create'
 const DATA_LINK: ModuleLink = { segment: '', label: 'Dữ liệu' }
+const CREATE_LINK: ModuleLink = { segment: CREATE, label: 'Tạo bảng' }
 /** What a filter on a column is called in the address */
 const FILTER = 'f.'
 
@@ -47,12 +57,34 @@ const mayDeclare = ({ admin, project, module }: ModulePageProps) =>
     layer: 'base',
   })
 
+/** Making a table also publishes its declaration, so it takes both rights */
+const mayCreate = ({ admin, project, module }: ModulePageProps) =>
+  ['data', 'publish'].every((action) =>
+    can(admin.access, `${module.id}.${action}`, {
+      projectId: project.id,
+      layer: 'base',
+    })
+  )
+
 const loadTables = ({ db, project, environment, admin }: ModulePageProps) =>
   declaredTables(
     db,
     { projectId: project.id, environmentId: environment.id },
     admin
   )
+
+/** Why this panel cannot run SQL in an app's project by itself, or null if it can */
+export async function sqlProblem(
+  db: Database,
+  url: string
+): Promise<string | null> {
+  if (!projectRefOf(url)) {
+    return 'Kết nối của app không trỏ tới một project *.supabase.co, nên trang quản trị không chạy SQL thay bạn được.'
+  }
+  return (await managementToken(db))
+    ? null
+    : 'Chưa có access token Supabase, nên trang quản trị không chạy SQL thay bạn được. Chủ sở hữu thêm token ở trang Hệ thống.'
+}
 
 function TableCard({ table, href }: { table: AppTable; href: string }) {
   const allowed = [
@@ -258,13 +290,63 @@ async function RowsPage(page: ModulePageProps & { table: AppTable }) {
   )
 }
 
-/** The declared tables of an app, the rows of one, or the declaration itself */
+/** The form that makes a new table in the app's database */
+async function CreatePage(page: ModulePageProps) {
+  const { admin, db, project, environment } = page
+  const connector = pickAppConnector(
+    await listConnectors(db, project.id),
+    environment.id
+  )
+  const header = (
+    <PageHeader
+      title='Tạo bảng'
+      description={`Thêm một bảng mới vào Supabase của ${project.name}, ở ${environment.name}.`}
+    />
+  )
+  if (!connector) {
+    return (
+      <>
+        {header}
+        <AppProblem
+          code='not_configured'
+          message='Môi trường này chưa nối với Supabase của app'
+          connectorsHref={settingsHref(project.slug, 'connectors')}
+        />
+      </>
+    )
+  }
+  return (
+    <>
+      {header}
+      <CreateTable
+        key={environment.id}
+        path={`${environmentApi(
+          project.slug,
+          environment.key
+        )}/app-data/tables`}
+        actorEmail={admin.email}
+        problem={await sqlProblem(db, connector.config.url ?? '')}
+        rowsHref={modulePageHref(page, `${ROWS}/:name`)}
+        declareHref={modulePageHref(page, tablesDocument.key)}
+      />
+    </>
+  )
+}
+
+/**
+ * The declared tables of an app, the rows of one, the form for a new one, or the
+ * declaration itself
+ */
 export async function AppDataModulePage(page: ModulePageProps) {
   const { segments, project, environment, module } = page
+  const links = {
+    before: [DATA_LINK],
+    extra: mayCreate(page) ? [CREATE_LINK] : [],
+  }
   if (segments[0] === tablesDocument.key) {
     const api = environmentApi(project.slug, environment.key)
     return (
-      <DocumentsModulePage {...page} before={[DATA_LINK]}>
+      <DocumentsModulePage {...page} {...links}>
         {mayDeclare(page) && (
           <DeclarationImport
             moduleId={module.id}
@@ -290,15 +372,24 @@ export async function AppDataModulePage(page: ModulePageProps) {
     if (!table) notFound()
     return (
       <>
-        <ModuleNav {...page} current='' before={[DATA_LINK]} />
+        <ModuleNav {...page} {...links} current='' />
         <RowsPage {...page} table={table} />
+      </>
+    )
+  }
+  if (segments.length === 1 && segments[0] === CREATE) {
+    if (!mayCreate(page)) notFound()
+    return (
+      <>
+        <ModuleNav {...page} {...links} current={CREATE} />
+        <CreatePage {...page} />
       </>
     )
   }
   if (segments.length > 0) notFound()
   return (
     <>
-      <ModuleNav {...page} current='' before={[DATA_LINK]} />
+      <ModuleNav {...page} {...links} current='' />
       <TablesPage {...page} />
     </>
   )

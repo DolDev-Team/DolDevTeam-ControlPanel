@@ -44,6 +44,19 @@ export const AUDIT_ACTIONS = {
   'app_data.update': 'Sửa dòng trong dữ liệu app',
   'app_data.delete': 'Xoá dòng khỏi dữ liệu app',
   'app_config.publish': 'Xuất bản cấu hình riêng của app',
+  'app_table.create': 'Tạo bảng trong Supabase của app',
+  'app_sql.run': 'Chạy SQL cài đặt trong Supabase của app',
+  'project.provision': 'Nối project với Supabase',
+  'variable.create': 'Thêm biến môi trường',
+  'variable.update': 'Sửa biến môi trường',
+  'variable.delete': 'Xoá biến môi trường',
+  'variable.import': 'Nhập nhiều biến môi trường',
+  'file.upload': 'Tải tệp lên',
+  'file.update': 'Sửa thông tin tệp',
+  'file.delete': 'Xoá tệp',
+  'system.migrate': 'Cập nhật cấu trúc dữ liệu',
+  'system.token_save': 'Lưu access token Supabase',
+  'system.token_delete': 'Xoá access token Supabase',
 } as const
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS

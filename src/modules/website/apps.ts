@@ -47,6 +47,11 @@ export const STORES: (ContentOption & { example: string })[] = [
     example: 'https://apps.microsoft.com/detail/…',
   },
   { value: 'macos', label: 'Tải cho macOS', example: 'https://…/app.dmg' },
+  {
+    value: 'macos_intel',
+    label: 'Tải cho macOS (Intel)',
+    example: 'https://…/app-intel.dmg',
+  },
   { value: 'windows', label: 'Tải cho Windows', example: 'https://…/app.exe' },
   { value: 'web', label: 'Mở trên web', example: 'https://…' },
 ]
@@ -312,6 +317,15 @@ const tabs: ContentTab[] = [
               ],
             },
           },
+          text('releaseUrl', 'Bản cài mới nhất', {
+            format: 'url',
+            placeholder: 'https://…/latest.json',
+            pattern: {
+              test: /^https:\/\//,
+              message: 'Địa chỉ phải bắt đầu bằng https://',
+            },
+            help: 'Tệp latest.json do lệnh phát hành của ứng dụng đẩy lên. Khi đọc được, website tự hiện nút tải bản mới nhất và coi dự án là đã phát hành.',
+          }),
         ],
       },
       {
@@ -494,7 +508,9 @@ function rules(
       featured = true
     }
     const stores = rowsOf(item, 'stores')
-    if (item.status === 'live' && !stores.some(({ url }) => url !== '')) {
+    const hasAddress =
+      stores.some(({ url }) => url !== '') || textOf(item.releaseUrl) !== ''
+    if (item.status === 'live' && !hasAddress) {
       at('stores', 'Dự án đã phát hành cần ít nhất một địa chỉ tải')
     }
     stores.forEach(({ store }, row) => {

@@ -6,6 +6,7 @@ import {
   expect,
   test,
 } from 'bun:test'
+import { startAppEmulator } from '../scripts/app-emulator'
 import {
   PASSWORD,
   addPerson,
@@ -40,6 +41,7 @@ import { getServerEnv } from '~/server/env'
 import { listClientKeys } from '~/server/repositories/client-keys'
 import { listEnvironments } from '~/server/repositories/projects'
 import type { Project } from '~/server/repositories/projects'
+import { createRole } from '~/server/repositories/roles'
 
 let panel: Panel
 let owner: Person
@@ -302,7 +304,12 @@ describe('environments and keys', () => {
       method: 'POST',
       person: owner,
       params: { project: project.slug },
-      body: { environmentId: staging.id, kind: 'server', name: 'Máy chủ' },
+      body: {
+        environmentId: staging.id,
+        kind: 'server',
+        name: 'Máy chủ',
+        currentPassword: PASSWORD,
+      },
     })
     expect(data.value).toStartWith('csk_')
     expect(data.key.publicValue).toBeNull()
@@ -322,6 +329,38 @@ describe('environments and keys', () => {
       })
     expect((await revoke()).data.revokedAt).not.toBeNull()
     expect((await revoke()).status).toBe(404)
+  })
+
+  test('a server key opens every variable, so it takes the password and the right to change them', async () => {
+    const [staging] = await listEnvironments(panel.db, project.id)
+    const { id } = await createRole(
+      panel.db,
+      { name: 'Giữ khoá', permissions: ['project.read', 'keys.manage'] },
+      owner
+    )
+    const keeper = await addPerson(panel.db, 'keeper', {
+      assignments: [
+        { role: `custom:${id}`, projectId: project.id, platforms: 'all' },
+      ],
+    })
+    const create = (person: Person, body: Record<string, unknown>) =>
+      call(keysRoute.POST, {
+        method: 'POST',
+        person,
+        params: { project: project.slug },
+        body: { environmentId: staging.id, name: 'Khoá', ...body },
+      })
+    const server = { kind: 'server', currentPassword: PASSWORD }
+
+    expect((await create(keeper, { kind: 'public' })).status).toBe(201)
+    expect((await create(keeper, server)).status).toBe(403)
+
+    for (const currentPassword of [undefined, 'sai mat khau']) {
+      const refused = await create(owner, { kind: 'server', currentPassword })
+      expect(refused.status).toBe(422)
+      expect(refused.error?.fieldErrors).toHaveProperty('currentPassword')
+    }
+    expect((await create(owner, server)).status).toBe(201)
   })
 })
 
@@ -394,11 +433,9 @@ describe('connections', () => {
   })
 
   test('the check asks the real service with the stored secret', async () => {
-    const check = async (secret: string) => {
-      const { data } = await create({
-        config: { url: panel.emulator.url },
-        secret,
-      })
+    const app = await startAppEmulator()
+    const check = async (url: string, secret: string) => {
+      const { data } = await create({ config: { url }, secret })
       const answer = await call(connectorTestRoute.POST, {
         method: 'POST',
         person: owner,
@@ -406,14 +443,25 @@ describe('connections', () => {
       })
       return answer.data
     }
-    expect(await check(panel.emulator.key)).toMatchObject({
-      ok: true,
-      connector: { checkOk: true },
-    })
-    expect(await check(SECRET)).toMatchObject({
-      ok: false,
-      connector: { checkOk: false },
-    })
+    try {
+      expect(await check(app.url, app.key)).toMatchObject({
+        ok: true,
+        connector: { checkOk: true },
+      })
+      expect(await check(app.url, SECRET)).toMatchObject({
+        ok: false,
+        connector: { checkOk: false },
+      })
+      // The panel's own database holds its people and keys: it is never an app's
+      expect(await check(panel.emulator.url, panel.emulator.key)).toMatchObject(
+        {
+          ok: false,
+          message: expect.stringContaining('chính trang quản trị'),
+        }
+      )
+    } finally {
+      await app.stop()
+    }
   })
 
   test('a developer sees the project but cannot touch connections', async () => {

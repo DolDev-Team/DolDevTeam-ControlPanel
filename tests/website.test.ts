@@ -13,6 +13,7 @@ import * as connectorTestRoute from '~/app/api/admin/projects/[project]/connecto
 import * as connectorsRoute from '~/app/api/admin/projects/[project]/connectors/route'
 import * as deliveryRoute from '~/app/api/admin/projects/[project]/env/[env]/delivery/route'
 import * as publishRoute from '~/app/api/admin/projects/[project]/env/[env]/documents/[module]/[key]/publish/route'
+import * as restoreRoute from '~/app/api/admin/projects/[project]/env/[env]/documents/[module]/[key]/restore/route'
 import * as documentRoute from '~/app/api/admin/projects/[project]/env/[env]/documents/[module]/[key]/route'
 import * as previewRoute from '~/app/api/admin/projects/[project]/env/[env]/preview/route'
 import * as keyRoute from '~/app/api/admin/projects/[project]/keys/[id]/route'
@@ -22,6 +23,8 @@ import type { ContentObject } from '~/lib/content-fields'
 import defaults from '~/modules/website/defaults.json'
 import { website } from '~/modules/website/manifest'
 import { sniffImage } from '~/server/media'
+import * as storage from '~/server/storage'
+import { getServerEnv, getSupabaseConnection } from '~/server/env'
 import { listClientKeys } from '~/server/repositories/client-keys'
 import type { Project } from '~/server/repositories/projects'
 import { addressId } from '~/server/sites'
@@ -259,9 +262,14 @@ describe('what the documents allow', () => {
   })
 
   test('a released project needs somewhere to get it, each place once', () => {
-    expect(
-      problems([{ ...fullItem, stores: [{ store: 'web', url: '' }] }])
-    ).toEqual(['items.0.stores'])
+    const nowhere = {
+      ...fullItem,
+      releaseUrl: '',
+      stores: [{ store: 'web', url: '' }],
+    }
+    expect(problems([nowhere])).toEqual(['items.0.stores'])
+    const releaseUrl = 'https://example.com/latest.json'
+    expect(problems([{ ...nowhere, releaseUrl }])).toEqual([])
     const twice = { store: 'web', url: 'https://example.com/' }
     expect(problems([{ ...fullItem, stores: [twice, twice] }])).toEqual([
       'items.0.stores.1.store',
@@ -379,6 +387,11 @@ describe('a connected website', () => {
       expect(JSON.stringify((await check()).data)).toContain('nơi khác')
       content = addressId(await address())
       expect(JSON.stringify((await check()).data)).toContain('đúng nội dung')
+      content = addressId(getSupabaseConnection(getServerEnv()).url)
+      expect((await check()).data).toMatchObject({
+        ok: true,
+        message: expect.stringContaining('đọc thẳng cơ sở dữ liệu'),
+      })
 
       site.asked.length = 0
       const { delivery } = await release('home', changed.home())
@@ -402,6 +415,30 @@ describe('a connected website', () => {
     const down = await release('contact', changed.contact())
     expect(down.publishedNumber).toBe(1)
     expect(down.delivery.sites[0].ok).toBe(false)
+  })
+
+  test('is told also when the file could not be written, and that is said', async () => {
+    const site = startSite(() => '')
+    const warn = spyOn(console, 'warn').mockImplementation(() => undefined)
+    const upload = spyOn(storage, 'uploadObject').mockImplementation(() =>
+      Promise.reject(new storage.StorageError('connection'))
+    )
+    try {
+      await connect(site.url)
+      site.asked.length = 0
+      const { delivery } = await release('home', changed.home())
+      expect(delivery).toEqual({
+        stored: false,
+        problem: expect.stringContaining('Supabase Storage'),
+        sites: [{ name: 'Web thử', ok: true, message: expect.any(String) }],
+      })
+      expect(site.asked).toEqual(['POST'])
+      expect(await state()).toBe('missing')
+    } finally {
+      upload.mockRestore()
+      warn.mockRestore()
+      site.stop()
+    }
   })
 
   test('a preview link shows the draft, signed, and changes nothing public', async () => {
@@ -455,6 +492,217 @@ describe('a connected website', () => {
       expect(answer.status).toBe(422)
     }
   )
+})
+
+describe('what only the website itself knows', () => {
+  /** A project as the website's own admin stores it, with fields this panel lacks */
+  const webItem = {
+    ...fullItem,
+    id: 'web',
+    slug: 'tu-website',
+    published: false,
+    status: 'coming_soon',
+    keepLegalPages: false,
+    categoryIds: ['tools'],
+    tags: ['offline'],
+    accountDeletion: { ...fullItem.accountDeletion, contactForm: '/xoa' },
+    screenshots: [
+      { ...fullItem.screenshots[0], caption: 'Chú thích' },
+      {
+        ...fullItem.screenshots[0],
+        alt: { vi: 'Màn hình hai', en: '' },
+        caption: 'Chú thích hai',
+      },
+    ],
+    stores: [{ store: 'steam', url: 'https://example.com/steam' }],
+  }
+  const webApps = {
+    categories: [{ id: 'tools', name: { vi: 'Công cụ', en: 'Tools' } }],
+    items: [webItem, { ...webItem, id: 'gone', slug: 'se-xoa', tags: ['x'] }],
+  }
+
+  /** A later version, where the website has gained a field and emptied another */
+  const later = { ...webApps, categories: [], labels: { en: 'New' } }
+
+  const stored = async (key = 'apps') => {
+    const [row] = await panel.db.select('documents', {
+      where: { module: 'website', key },
+    })
+    return row as { draft: any; published_value: any; [column: string]: any }
+  }
+  /** Writes past this panel, as the website's own admin does on the same table */
+  const plant = (columns: Record<string, unknown>, key = 'apps') =>
+    panel.db.update('documents', { module: 'website', key }, columns)
+  const start = async () => {
+    await release('apps', allDocuments.apps)
+    await plant({ draft: webApps, published_value: webApps })
+  }
+  /** What the form of this panel sends back after somebody changed something */
+  const form = async (change: (items: any[]) => any[]) => {
+    const { data } = await readDocument('apps')
+    return { items: change(copy(data.draft.items)) }
+  }
+  const rename = (items: any[]) =>
+    items.map((item) => ({ ...item, name: `${item.name}!` }))
+  const fileValue = async (key = 'apps') =>
+    (await (await fetch(await address())).json()).documents.website[key]?.value
+
+  test('stays through a save, and a deleted row stays deleted', async () => {
+    await start()
+    const saved = await save(
+      'apps',
+      await form((items) => rename(items.slice(0, 1)))
+    )
+    expect(saved.error).toBeUndefined()
+    // The form never sees what it could not send back
+    expect(saved.data.draft.categories).toBeUndefined()
+    const { draft, published_value: live } = await stored()
+    expect(draft).toEqual({
+      ...webApps,
+      items: [{ ...webItem, name: `${webItem.name}!` }],
+    })
+    expect(live).toEqual(webApps)
+  })
+
+  test('stays when a draft is published without opening its form', async () => {
+    await start()
+    await plant({ draft: { ...webApps, items: rename(webApps.items) } })
+    expect((await publish('apps')).error).toBeUndefined()
+    const { draft, published_value: live } = await stored()
+    expect(live).toEqual({ ...webApps, items: rename(webApps.items) })
+    expect(draft).toEqual(live)
+    expect(await fileValue()).toEqual(live)
+  })
+
+  test('is told about before a draft that changes it goes out', async () => {
+    await start()
+    const state = async () => (await readDocument('apps')).data
+    expect(await state()).toMatchObject({
+      hasChanges: false,
+      hasHiddenChanges: false,
+    })
+    // A change this panel lists itself is not one it has to warn about
+    await plant({ draft: { ...webApps, items: rename(webApps.items) } })
+    expect(await state()).toMatchObject({
+      hasChanges: true,
+      hasHiddenChanges: false,
+    })
+    await plant({ draft: later })
+    expect(await state()).toMatchObject({
+      hasChanges: false,
+      hasHiddenChanges: true,
+    })
+  })
+
+  test('comes back into a draft that had lost it before', async () => {
+    await start()
+    const stripped = await form(rename)
+    await plant({ draft: stripped })
+    expect((await publish('apps')).error).toBeUndefined()
+    const { published_value: live } = await stored()
+    expect(live.categories).toEqual(webApps.categories)
+    expect(live.items[0]).toMatchObject({
+      name: `${webItem.name}!`,
+      categoryIds: ['tools'],
+      tags: ['offline'],
+      accountDeletion: { contactForm: '/xoa' },
+    })
+  })
+
+  test('stays when the draft is dropped', async () => {
+    await start()
+    await plant({ draft: { ...webApps, items: rename(webApps.items) } })
+    const { data } = await readDocument('apps')
+    // What 'Bỏ bản nháp' sends: the published version, as this panel reads it
+    expect((await save('apps', data.published)).error).toBeUndefined()
+    expect((await stored()).draft).toEqual(webApps)
+  })
+
+  test('stays when an old version is restored', async () => {
+    await start()
+    for (const value of [webApps, later]) {
+      const { id, updated_at: updatedAt } = await stored()
+      await panel.db.call('publish_document', {
+        document_id: id,
+        revision_id: crypto.randomUUID(),
+        expected_updated_at: updatedAt,
+        value,
+        note: null,
+        restored_from: null,
+        actor_id: owner.id,
+        actor_name: owner.name,
+        now: new Date(Date.parse(updatedAt) + 1000).toISOString(),
+      })
+    }
+    const { data } = await readDocument('apps')
+    const answer = await call(restoreRoute.POST, {
+      method: 'POST',
+      person: owner,
+      params: params({ module: 'website', key: 'apps' }),
+      body: {
+        number: 2,
+        expectedUpdatedAt: data.updatedAt,
+        currentPassword: PASSWORD,
+      },
+    })
+    expect(answer.error).toBeUndefined()
+    // The old version as it was, and what did not exist yet is not taken away
+    expect((await stored()).published_value).toEqual({
+      ...webApps,
+      labels: later.labels,
+    })
+  })
+
+  test('a store with a name unknown here is not turned into another', async () => {
+    await start()
+    const stores = async () => (await stored()).draft.items[0].stores
+    const change = async (next: Record<string, string>) =>
+      save(
+        'apps',
+        await form((items) => [
+          { ...items[0], stores: [{ ...items[0].stores[0], ...next }] },
+          items[1],
+        ])
+      )
+    expect((await save('apps', await form(rename))).error).toBeUndefined()
+    expect(await stores()).toEqual(webItem.stores)
+    await change({ url: 'https://example.com/new' })
+    expect(await stores()).toEqual([
+      { store: 'steam', url: 'https://example.com/new' },
+    ])
+    await change({ store: 'web' })
+    expect(await stores()).toEqual([
+      { store: 'web', url: 'https://example.com/new' },
+    ])
+  })
+
+  test('the file has whole documents this panel has never heard of', async () => {
+    await start()
+    const row = await stored()
+    const news = { items: [{ id: 'n1', title: { vi: 'Tin', en: 'News' } }] }
+    const add = (key: string, columns: Record<string, unknown>) =>
+      panel.db.insert('documents', [
+        { ...row, id: `web-${key}`, key, draft: news, ...columns },
+      ])
+    await add('news', { published_value: news, published_number: 4 })
+    await add('pages', { published_value: null, published_number: 0 })
+    // Nobody can say these are meant for everyone to read
+    for (const id of ['app-data', 'variables', 'no-such-module']) {
+      await add(`notes-${id}`, { module: id, published_value: news })
+    }
+    expect(await state()).toBe('behind')
+    await call(deliveryRoute.POST, {
+      method: 'POST',
+      person: owner,
+      params: params(),
+    })
+    expect(await fileValue('news')).toEqual(news)
+    expect(await fileValue('pages')).toBeUndefined()
+    expect(await fileValue()).toEqual(webApps)
+    const file = await (await fetch(await address())).json()
+    expect(Object.keys(file.documents)).toEqual(['website'])
+    expect(await state()).toBe('current')
+  })
 })
 
 describe('images', () => {

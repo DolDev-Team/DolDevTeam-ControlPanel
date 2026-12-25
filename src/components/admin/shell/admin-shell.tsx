@@ -3,13 +3,14 @@
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { MigrationBanner } from '~/components/admin/system/migration-banner'
 import { ReloginProvider } from '~/components/admin/ui/relogin-dialog'
 import { isMac } from '~/components/admin/ui/shortcut'
 import { toast } from '~/components/admin/ui/toaster'
 import { wouldLeavePage } from '~/components/admin/ui/use-dirty-guard'
 import type { AdminSession } from '~/server/auth/session'
+import type { MigrateAccess } from '~/server/status'
 import { CommandPalette } from './command-palette'
-import { MigrationBanner } from './migration-banner'
 import { buildNav, locate, pickEnvironment } from './nav'
 import type { ShellAccess, ShellProject } from './nav'
 import { buildPaletteEntries } from './palette'
@@ -24,6 +25,8 @@ export interface AdminShellProps {
   schemaBehind: boolean
   /** The SQL that catches the database up. The layout passes it to owners only */
   pendingSql?: string
+  /** How that SQL can run from here. null when only a person can run it */
+  migrateAccess?: MigrateAccess | null
   children: ReactNode
 }
 
@@ -85,6 +88,7 @@ export function AdminShell({
   projects,
   schemaBehind,
   pendingSql,
+  migrateAccess = null,
   children,
 }: AdminShellProps) {
   const mainRef = useRef<HTMLElement>(null)
@@ -146,7 +150,13 @@ export function AdminShell({
             environment={environment}
             onOpenPalette={() => setPaletteOpen(true)}
           />
-          {schemaBehind && <MigrationBanner pendingSql={pendingSql} />}
+          {schemaBehind && (
+            <MigrationBanner
+              pendingSql={pendingSql}
+              access={migrateAccess}
+              email={admin.email}
+            />
+          )}
           <main ref={mainRef} id='adm-main' tabIndex={-1} className='adm-main'>
             {children}
           </main>

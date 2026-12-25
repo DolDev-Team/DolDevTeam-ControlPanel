@@ -114,6 +114,27 @@ export const roleChangesSchema = roleSchema
 /** A body with nothing but the step-up password */
 export const stepUpSchema = z.object(stepUpShape).strict()
 
+/** A Supabase access token as pasted. It travels in a header, so no spaces or accents */
+const accessTokenSchema = z
+  .string()
+  .trim()
+  .min(1, 'Hãy dán access token')
+  .max(512)
+  .regex(/^[\x21-\x7e]+$/, 'Token không có khoảng trắng hay chữ có dấu')
+
+export const accessTokenFormSchema = z
+  .object({ ...stepUpShape, accessToken: accessTokenSchema })
+  .strict()
+
+/** Running the pending SQL. No token means the one the panel already has */
+export const migrateSchema = z
+  .object({
+    ...stepUpShape,
+    accessToken: accessTokenSchema.optional(),
+    remember: z.boolean().default(false),
+  })
+  .strict()
+
 /**
  * The Tài khoản form. A new password needs the current one; a new name does not,
  * because it grants nothing.

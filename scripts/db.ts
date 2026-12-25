@@ -1,10 +1,24 @@
 import { loadEnvConfig } from '@next/env'
 import { generateOneTimePassword, hashPassword } from '~/server/auth/password'
 import { getDb, isDbError } from '~/server/db'
-import { migrationSql } from '~/server/db/migrations'
+import {
+  LATEST_SCHEMA_VERSION,
+  getSchemaVersion,
+  migrationSql,
+  pendingMigrations,
+} from '~/server/db/migrations'
 import { writeAudit } from '~/server/repositories/audit'
 import { findForLogin, setPassword } from '~/server/repositories/operators'
-import { SETUP_STEPS, checkPanelStatus } from '~/server/status'
+import {
+  SETUP_STEPS,
+  checkPanelStatus,
+  migratePanel,
+  panelProjectRef,
+} from '~/server/status'
+import {
+  isManagementError,
+  managementToken,
+} from '~/server/supabase-management'
 
 /**
  * Database chores from the command line. `bun run db <command>` runs this with
@@ -16,6 +30,7 @@ import { SETUP_STEPS, checkPanelStatus } from '~/server/status'
 const USAGE = `Usage: bun run db <command>
 
   sql                      print the SQL for the Supabase SQL Editor
+  migrate                  run that SQL, with SUPABASE_ACCESS_TOKEN from .env
   status                   is the panel configured, and is its schema up to date
   reset-password <email>   make a one-time password, clear any lock, end sessions`
 
@@ -41,6 +56,38 @@ async function status(): Promise<number> {
   }
   say(step.action)
   if (result.missing.length > 0) say(`Missing: ${result.missing.join(', ')}`)
+  return 1
+}
+
+/** Runs the SQL the database still needs. A brand-new one gets every table */
+async function migrate(): Promise<number> {
+  const byHand = 'Paste the output of `bun run db sql` into the SQL Editor.'
+  const db = await getDb()
+  const version = await getSchemaVersion(db)
+  if (pendingMigrations(version).length === 0) {
+    say(`schema ${version}/${LATEST_SCHEMA_VERSION}, nothing to run`)
+    return 0
+  }
+  const ref = panelProjectRef()
+  if (!ref) {
+    warn(`SUPABASE_URL is not https://<ref>.supabase.co. ${byHand}`)
+    return 1
+  }
+  const token = await managementToken(db)
+  if (!token) {
+    warn(`Set SUPABASE_ACCESS_TOKEN in .env first. ${byHand}`)
+    return 1
+  }
+  const { before, after } = await migratePanel(db, token, ref)
+  await writeAudit(db, {
+    action: 'system.migrate',
+    entityType: 'system',
+    before: { version: before },
+    after: { version: after },
+  })
+  say(`schema ${before} -> ${after}`)
+  if (after === LATEST_SCHEMA_VERSION) return 0
+  warn('The SQL ran, but the new version is not visible yet. Check db status.')
   return 1
 }
 
@@ -80,6 +127,7 @@ async function main(): Promise<number> {
   }
   loadEnvConfig(process.cwd(), true, { info: () => undefined, error: warn })
   if (command === 'status') return status()
+  if (command === 'migrate') return migrate()
   if (command === 'reset-password') return resetPassword(argument)
   warn(USAGE)
   return 2
@@ -88,7 +136,9 @@ async function main(): Promise<number> {
 main().then(
   (code) => process.exit(code),
   (error: unknown) => {
-    warn(isDbError(error) ? `Database error: ${error.code}` : String(error))
+    if (isManagementError(error)) warn(error.message)
+    else
+      warn(isDbError(error) ? `Database error: ${error.code}` : String(error))
     process.exit(1)
   }
 )

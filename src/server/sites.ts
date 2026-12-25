@@ -100,13 +100,14 @@ export async function refreshSite(
 }
 
 /**
- * Whether a website answers to this secret and reads one of these addresses. Each is
- * compared by its id, so the website never has to say which one it was given.
+ * Whether a website answers to this secret and reads one of these addresses, or this
+ * panel's own database. Each is compared by its id, so the website never has to say
+ * which one it was given.
  */
 export async function checkSite(
   url: string,
   secret: string | null,
-  addresses: string[]
+  { files, database }: { files: string[]; database: string }
 ): Promise<SiteAnswer> {
   const answer = await ask(url, secret, 'GET')
   if ('ok' in answer) return answer
@@ -117,7 +118,14 @@ export async function checkSite(
       'Khoá đúng, nhưng website chưa có biến CONTENT_URL nên vẫn hiện nội dung có sẵn trong mã.'
     )
   }
-  if (!addresses.some((address) => addressId(address) === content)) {
+  if (addressId(database) === content) {
+    return {
+      ok: true,
+      message:
+        'Website đọc thẳng cơ sở dữ liệu của trang này. Khách thấy nội dung đã xuất bản ở môi trường production.',
+    }
+  }
+  if (!files.some((address) => addressId(address) === content)) {
     return fail(
       'Khoá đúng, nhưng CONTENT_URL của website trỏ tới nơi khác, không phải môi trường của kết nối này.'
     )

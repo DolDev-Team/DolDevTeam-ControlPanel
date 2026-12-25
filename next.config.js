@@ -6,28 +6,47 @@ const GLOBAL_HEADERS = [
   { key: 'X-Robots-Tag', value: 'noindex' },
 ]
 
+/** https, or http on this machine: the same addresses src/server/env.ts takes */
+const SUPABASE_ORIGIN =
+  /^(https:\/\/[\w.-]+(:\d+)?|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/
+
+/**
+ * Where a browser sends the files of Kho tệp, straight to Supabase Storage. Next keeps
+ * these headers in the build, so SUPABASE_URL has to be set while building.
+ */
+function supabaseOrigin() {
+  try {
+    const { origin } = new URL((process.env.SUPABASE_URL ?? '').trim())
+    return SUPABASE_ORIGIN.test(origin) ? [origin] : []
+  } catch {
+    return []
+  }
+}
+
 /**
  * Any script running on /admin holds every app, so this allows nothing from other
- * origins but images, which is what icons and uploads are. Those of a database on this
- * machine come over http. Next's dev server needs eval and a websocket: production only.
+ * origins but images, which is what icons and uploads are, and sending files to our own
+ * Supabase. Those of a database on this machine come over http. Next's dev server needs
+ * eval and a websocket: production only.
  */
-const ADMIN_CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data: https: http://localhost:* http://127.0.0.1:*",
-  "font-src 'self'",
-  "connect-src 'self'",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join('; ')
+const adminCsp = () =>
+  [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' blob: data: https: http://localhost:* http://127.0.0.1:*",
+    "font-src 'self'",
+    ["connect-src 'self'", ...supabaseOrigin()].join(' '),
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ')
 
-const ADMIN_HEADERS = [
+const adminHeaders = () => [
   { key: 'Cache-Control', value: 'private, no-store' },
   ...(process.env.NODE_ENV === 'production'
-    ? [{ key: 'Content-Security-Policy', value: ADMIN_CSP }]
+    ? [{ key: 'Content-Security-Policy', value: adminCsp() }]
     : []),
 ]
 
@@ -48,7 +67,7 @@ const nextConfig = {
     return [
       { source: '/:path*', headers: GLOBAL_HEADERS },
       { source: '/fonts/:path*', headers: FONT_HEADERS },
-      { source: '/admin/:path*', headers: ADMIN_HEADERS },
+      { source: '/admin/:path*', headers: adminHeaders() },
       { source: '/api/admin/:path*', headers: ADMIN_API_HEADERS },
     ]
   },

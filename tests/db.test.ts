@@ -10,7 +10,11 @@ import { startEmulator } from '../scripts/supabase-emulator'
 import type { SupabaseEmulator } from '../scripts/supabase-emulator'
 import { createDatabase } from '~/server/db'
 import type { Database } from '~/server/db'
-import { getSchemaVersion, migrationSql } from '~/server/db/migrations'
+import {
+  LATEST_SCHEMA_VERSION,
+  getSchemaVersion,
+  migrationSql,
+} from '~/server/db/migrations'
 import { TABLES, physicalName } from '~/server/db/tables'
 import type { TableName } from '~/server/db/types'
 
@@ -85,7 +89,7 @@ describe('schema', () => {
     await db.insert('projects', [project('p1')])
     await emulator.admin.exec(migrationSql())
     expect(await db.count('projects')).toBe(1)
-    expect(await getSchemaVersion(db)).toBe(1)
+    expect(await getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION)
   })
 
   test('every table has row level security and nothing for public roles', async () => {

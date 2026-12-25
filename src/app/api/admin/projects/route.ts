@@ -2,17 +2,34 @@ import { can } from '~/lib/permissions'
 import { newProjectSchema } from '~/lib/project-schema'
 import { checkedModules } from '~/modules/registry'
 import { storeFiles } from '~/server/delivery'
-import { adminRoute, forbiddenError, respond } from '~/server/http'
+import {
+  adminRoute,
+  forbiddenError,
+  requireCurrentPassword,
+  respond,
+} from '~/server/http'
+import { provisionSupabase, requireConnectAccess } from '~/server/provision'
+import type { CreatedProject } from '~/server/provision'
 import { createProject, listEnvironments } from '~/server/repositories/projects'
 
 export const dynamic = 'force-dynamic'
 
-/** Adding a project takes a role held for every project: there is no other yet */
+/**
+ * Adding a project takes a role held for every project: there is no other yet. With a
+ * Supabase part it also connects one, which asks for the password first. From then on
+ * the project exists, whatever becomes of the connection.
+ */
 export const POST = adminRoute(
   { access: 'member', schema: newProjectSchema },
-  async ({ body, db, admin, audit }) => {
+  async ({ body, db, admin, session, audit }) => {
     if (!can(admin.access, 'project.create', { projectId: null })) {
       throw forbiddenError()
+    }
+    const wanted =
+      body.supabase && body.supabase.source !== 'later' ? body.supabase : null
+    if (wanted) {
+      requireConnectAccess(admin.access, null, wanted)
+      await requireCurrentPassword(db, admin, session, body.currentPassword)
     }
     const project = await createProject(
       db,
@@ -37,6 +54,17 @@ export const POST = adminRoute(
     await Promise.all(
       environments.map((environment) => storeFiles(db, project, environment))
     )
-    return respond(project, { status: 201 })
+    const environment = environments.find(
+      ({ key }) => key === wanted?.environment
+    )
+    const provision =
+      wanted && environment
+        ? await provisionSupabase(
+            { db, admin, project, environment, audit },
+            wanted
+          )
+        : null
+    const created: CreatedProject = { ...project, provision }
+    return respond(created, { status: 201 })
   }
 )

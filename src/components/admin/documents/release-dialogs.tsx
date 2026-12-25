@@ -144,6 +144,12 @@ export function PublishDialog({
       onDone={onDone}
     >
       <ChangeList changes={changes} byPlatform={reader === 'app'} />
+      {state.hasHiddenChanges && (
+        <p className='text-[13px] leading-5 text-muted-foreground'>
+          Bản nháp còn thay đổi ở những ô mà trang này không hiện, sửa từ trang
+          quản trị của chính website. Chúng được xuất bản cùng lúc.
+        </p>
+      )}
       <NoteField />
     </FormDialog>
   )

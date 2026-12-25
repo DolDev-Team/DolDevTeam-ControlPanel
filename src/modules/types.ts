@@ -12,7 +12,7 @@ import {
   readObject,
   tabFields,
 } from '~/lib/content-fields'
-import type { FieldDef, FieldValue, Layered } from '~/lib/fields'
+import type { FieldDef, FieldRules, FieldValue, Layered } from '~/lib/fields'
 import {
   EMPTY_LAYERED,
   diffLayered,
@@ -53,6 +53,11 @@ export interface DocumentDef<T = unknown> {
    * the public file, so publishing one tells no app and no website.
    */
   isInternal?: boolean
+  /**
+   * Whom structured content belongs to: the web, or every platform. A role that covers
+   * only some platforms may change it only where this is one of them.
+   */
+  contentLayer?: 'web' | 'base'
   schema: z.ZodType<T, z.ZodTypeDef, unknown>
   empty: T
   /**
@@ -77,18 +82,24 @@ export interface DocumentDef<T = unknown> {
 export function fieldsDocument({
   key,
   label,
+  description,
   fields,
+  rules,
 }: {
   key: string
   label: string
+  description?: string
   fields: FieldDef[]
+  /** Rules no single field can hold, checked on what each platform ends up with */
+  rules?: FieldRules
 }): DocumentDef<Layered> & { fields: FieldDef[] } {
   const byKey = new Map(fields.map((field) => [field.key, field]))
   return {
     key,
     label,
+    description,
     fields,
-    schema: layeredSchema(fields) as DocumentDef<Layered>['schema'],
+    schema: layeredSchema(fields, rules) as DocumentDef<Layered>['schema'],
     empty: EMPTY_LAYERED,
     read: (value) => readLayered(fields, value),
     changes: (before, after) =>
@@ -128,6 +139,7 @@ export function contentDocument({
   rules,
   previewPath = '/',
   isInternal = false,
+  contentLayer = isInternal ? 'base' : 'web',
   refuse,
 }: {
   key: string
@@ -140,6 +152,8 @@ export function contentDocument({
   rules?: (value: ContentObject, issue: (found: ContentIssue) => void) => void
   previewPath?: string
   isInternal?: boolean
+  /** `base` for content every platform reads, such as the flags of an app */
+  contentLayer?: 'web' | 'base'
   refuse?: DocumentDef<ContentObject>['refuse']
 }): DocumentDef<ContentObject> & { tabs: ContentTab[] } {
   const fields = tabFields(tabs)
@@ -150,6 +164,7 @@ export function contentDocument({
     tabs,
     previewPath,
     isInternal,
+    contentLayer,
     refuse,
     schema: objectSchema(fields).superRefine((value, context) =>
       rules?.(value, ({ path, message }) =>
@@ -164,7 +179,7 @@ export function contentDocument({
     read: (value) => readObject(fields, value),
     changes: (before, after) =>
       diffContent(fields, before, after).map((change) => ({
-        layer: isInternal ? 'base' : 'web',
+        layer: contentLayer,
         ...change,
       })),
     guard: (live, next) => lockedIssues(fields, live, next),
@@ -172,7 +187,18 @@ export function contentDocument({
 }
 
 /** Names of icons the sidebar can draw. Plain text, so a manifest stays data */
-export type ModuleIcon = 'sliders' | 'website' | 'people' | 'table' | 'gauge'
+export type ModuleIcon =
+  | 'sliders'
+  | 'website'
+  | 'people'
+  | 'table'
+  | 'gauge'
+  | 'power'
+  | 'flag'
+  | 'megaphone'
+  | 'key'
+  | 'files'
+  | 'code'
 
 export interface ModuleManifest {
   /** Part of the address and of permission names, so it never changes */

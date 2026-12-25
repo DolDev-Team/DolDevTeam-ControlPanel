@@ -6,6 +6,7 @@ import type { DbErrorAdvice } from './db/errors'
 import {
   LATEST_SCHEMA_VERSION,
   getSchemaVersion,
+  migrationSql,
   pendingMigrations,
 } from './db/migrations'
 import type { Database, ServerEnv } from './db/types'
@@ -16,11 +17,19 @@ import {
   getServerEnv,
   derivesSessionSecret,
   getSessionSecret,
+  getSupabaseAccessToken,
   isVercel,
   lintEnvFile,
 } from './env'
 import type { EnvFileLint } from './env'
+import { findSetting, readSettingSecret } from './repositories/settings'
 import { canStoreSecrets } from './secrets'
+import {
+  ACCESS_TOKEN_SETTING,
+  managementToken,
+  projectRefOf,
+  runSql,
+} from './supabase-management'
 
 export type SetupState =
   | 'env_file_unreadable'
@@ -87,11 +96,13 @@ export const SETUP_STEPS: Record<SetupState, SetupStep> = {
   },
   missing_schema: {
     title: 'Chưa có các bảng dữ liệu',
-    action: 'Mở SQL Editor, dán đoạn SQL bên dưới rồi bấm Run.',
+    action:
+      'Mở SQL Editor, dán đoạn SQL bên dưới rồi bấm Run. Nếu .env có SUPABASE_ACCESS_TOKEN thì chỉ cần chạy bun run db migrate.',
   },
   schema_behind: {
     title: 'Cần cập nhật cấu trúc dữ liệu',
-    action: 'Mở SQL Editor, dán đoạn SQL bên dưới rồi bấm Run.',
+    action:
+      'Mở SQL Editor, dán đoạn SQL bên dưới rồi bấm Run. Nếu .env có SUPABASE_ACCESS_TOKEN thì chỉ cần chạy bun run db migrate.',
   },
   no_admin: {
     title: 'Chưa có chủ sở hữu',
@@ -361,6 +372,123 @@ export function clearPanelStatusCache(): void {
   statusCache[CACHE_KEY] = undefined
 }
 
+/** The ref of the panel's own project. null when Supabase does not host it */
+export function panelProjectRef(
+  env: ServerEnv = getServerEnv()
+): string | null {
+  return projectRefOf(env.SUPABASE_URL ?? '')
+}
+
+const RELOAD_TRIES = 6
+const RELOAD_WAIT_MS = 500
+
+/**
+ * Repeats a call while PostgREST still answers from the schema it knew before the SQL
+ * ran. It hears about the change from a notice, a moment after the SQL is done.
+ */
+export async function afterSchemaReload<T>(
+  run: () => Promise<T>,
+  isReady: (value: T) => boolean = () => true
+): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    const isLast = attempt === RELOAD_TRIES
+    try {
+      const value = await run()
+      if (isLast || isReady(value)) return value
+    } catch (error) {
+      const isStale = isDbError(error) && error.code === 'missing_schema'
+      if (isLast || !isStale) throw error
+    }
+    await new Promise((resolve) => setTimeout(resolve, RELOAD_WAIT_MS))
+  }
+}
+
+export interface MigrationResult {
+  before: number
+  /** As the database reports it afterwards, not as it should be */
+  after: number
+}
+
+/**
+ * Runs the SQL the panel's own database still needs, with a token of its account, and
+ * reads the version again. Nothing runs when nothing is pending.
+ */
+export async function migratePanel(
+  db: Database,
+  token: string,
+  ref: string
+): Promise<MigrationResult> {
+  const before = await getSchemaVersion(db)
+  if (pendingMigrations(before).length === 0) return { before, after: before }
+  await runSql(token, ref, migrationSql(before))
+  const after = await afterSchemaReload(
+    () => getSchemaVersion(db),
+    (version) => pendingMigrations(version).length === 0
+  )
+  clearPanelStatusCache()
+  return { before, after }
+}
+
+/** What the button that runs the pending SQL has to ask for */
+export interface MigrateAccess {
+  /** The panel has a token, so nobody has to paste one */
+  hasToken: boolean
+  /** A pasted token can be encrypted and kept */
+  canRemember: boolean
+}
+
+/**
+ * How the pending SQL can run from here. null when it cannot, because the project is
+ * not hosted by Supabase: then only the SQL to copy is left.
+ */
+export async function loadMigrateAccess(
+  status: PanelStatus
+): Promise<MigrateAccess | null> {
+  if (!panelProjectRef()) return null
+  const canRemember = status.canStoreSecrets
+  try {
+    const token = await managementToken(await getDb())
+    return { hasToken: token !== null, canRemember }
+  } catch (error) {
+    // The banner must still show: it then asks for a token
+    if (!isDbError(error)) throw error
+    return { hasToken: false, canRemember }
+  }
+}
+
+/** Where the access token comes from, for the System page. Never the token itself */
+export interface AccessTokenStatus {
+  /** SUPABASE_ACCESS_TOKEN is set, and wins over a saved one */
+  fromEnvironment: boolean
+  saved: {
+    hint: string | null
+    updatedAt: string
+    updatedBy: string | null
+    /** False when APP_ENCRYPTION_KEY changed since it was saved */
+    readable: boolean
+  } | null
+}
+
+export async function loadAccessTokenStatus(
+  db: Database,
+  env: ServerEnv = getServerEnv()
+): Promise<AccessTokenStatus> {
+  const fromEnvironment = getSupabaseAccessToken(env) !== null
+  const setting = await findSetting(db, ACCESS_TOKEN_SETTING)
+  if (!setting) return { fromEnvironment, saved: null }
+  const secret = await readSettingSecret(db, ACCESS_TOKEN_SETTING)
+  const { secretHint, updatedAt, updatedBy } = setting
+  return {
+    fromEnvironment,
+    saved: {
+      hint: secretHint,
+      updatedAt,
+      updatedBy,
+      readable: secret !== null,
+    },
+  }
+}
+
 export interface SetupView {
   screen: 'login' | 'guide'
   /** Keeps the login form with a generic 'tạm thời không kết nối được' */
@@ -398,7 +526,7 @@ export const STATIC_SETUP_STEPS: string[] = [
   'Đặt APP_ENCRYPTION_KEY là 32 byte ngẫu nhiên, tạo bằng openssl rand -base64 32. Giữ một bản sao ở nơi an toàn: mất khoá này là phải nhập lại mọi bí mật đã lưu.',
   'Đặt ADMIN_EMAIL và ADMIN_PASSWORD. Mật khẩu ít nhất 12 ký tự, không dùng chữ mẫu như password, admin hay mật khẩu, không dùng dãy số.',
   'Các biến này đặt ở Project Settings > Environment Variables trên Vercel rồi bấm Redeploy, hoặc trong tệp .env khi chạy trên máy. Danh sách đầy đủ có trong .env.example.',
-  'Mở SQL Editor, dán đoạn SQL bên dưới rồi bấm Run.',
+  'Mở SQL Editor, dán đoạn SQL bên dưới rồi bấm Run. Trên máy có SUPABASE_ACCESS_TOKEN trong .env thì chạy bun run db migrate là đủ.',
   'Tải lại trang này rồi đăng nhập lần đầu bằng ADMIN_EMAIL và ADMIN_PASSWORD.',
 ]
 

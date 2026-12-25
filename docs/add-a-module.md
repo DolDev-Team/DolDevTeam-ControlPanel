@@ -74,6 +74,11 @@ export const MODULES: ModuleManifest[] = [remoteConfig, supportInfo]
 | `integer`, `number` | `min`, `max`, `unit` |
 | `boolean` | |
 | `select` | `options: { value, label }[]` |
+| `datetime` | Lưu giờ UTC dạng ISO, người sửa nhập theo giờ máy mình |
+| `version` | `1.2` hoặc `1.2.3`; so sánh bằng `src/lib/versions.ts` |
+| `percentage` | Số nguyên từ 0 đến 100 |
+
+Điều một ô không tự kiểm tra được, như giờ kết thúc phải sau giờ bắt đầu, đặt ở `rules` của `fieldsDocument`. Nó kiểm tra trên giá trị mà **từng nền tảng** thật sự nhận.
 
 Kiểu mới thêm vào `FieldDef` và `fieldSchema` trong `src/lib/fields.ts`, và cách vẽ trong `src/components/admin/documents/config-field.tsx`.
 
@@ -140,7 +145,7 @@ const faq = contentDocument({
 
 | `type` | Giá trị lưu lại |
 |---|---|
-| `text` | Chuỗi. `format`: `email`, `url`, `contact`, `date`; hoặc `pattern` của riêng bạn |
+| `text` | Chuỗi. `format`: `email`, `url`, `contact`, `date`, `datetime`, `version`, `percentage`; hoặc `pattern` của riêng bạn |
 | `localized` | `{ vi, en }`. `markup` cho tiêu đề có chữ nghiêng và xuống dòng |
 | `image` | Địa chỉ ảnh, chọn từ thư viện của project hoặc tải lên. `sized` lưu kèm chiều rộng và cao |
 | `boolean`, `select`, `choices` | Đúng hoặc sai, một lựa chọn, nhiều lựa chọn |
@@ -155,6 +160,7 @@ const faq = contentDocument({
 - `isInternal: true` dành cho thứ chỉ admin đọc, như khai báo bảng của một app. Document vẫn có nháp, lịch sử và khôi phục, nhưng không bao giờ ra tệp công khai.
 - `refuse` từ chối một thay đổi tuỳ người đang sửa, cho điều mà quyền không nói được, như phần chỉ chủ sở hữu được đổi.
 - `titleKey` trên một danh sách gấp từng dòng lại và gọi tên dòng bằng ô đó, cho dòng có nhiều ô.
+- `contentLayer: 'base'` dành cho nội dung mà mọi nền tảng cùng đọc, như cờ tính năng và thông báo trong app. Bỏ trống thì nội dung thuộc về web.
 - Trang riêng của module đặt cạnh các document bằng `extra`, như trang **Kết nối website** trong `src/modules/website/page.tsx`.
 
 Kiểu ô mới thêm vào `ContentField` trong `src/lib/content-fields.ts`, và cách vẽ trong `src/components/admin/documents/content-field.tsx`. TypeScript báo mọi chỗ còn thiếu.
@@ -174,7 +180,7 @@ Rồi viết trang của nó: một hàm nhận `ModulePageProps` và đăng ký
 
 Ví dụ: thiết bị, license, nhật ký gửi thông báo. Những thứ này không phải cấu hình, nên không dùng document.
 
-1. Thêm `src/server/db/migrations/0002_<tên>.ts` và đăng ký trong `index.ts` cạnh đó. Tên bảng bắt đầu bằng `cp_`, có `project_id ... on delete cascade`, và đi qua `secureTables`. Không sửa migration đã chạy.
+1. Thêm tệp số kế tiếp, như `src/server/db/migrations/0003_<tên>.ts`, và đăng ký trong `index.ts` cạnh đó. Chép đúng tệp đó sang repo website rồi cập nhật mã băm trong `tests/schema-hash.test.ts` ở cả hai bên. Tên bảng bắt đầu bằng `cp_`, có `project_id ... on delete cascade`, và đi qua `secureTables`. Không sửa migration đã chạy.
 2. Khai báo bảng và cột trong `src/server/db/types.ts` và `tables.ts`. Test so phần này với bảng thật mà migration tạo ra.
 3. Viết phần đọc ghi trong `src/server/repositories/`.
 4. Route API dùng `projectRoute` với quyền của module, như `permission: 'devices.support'`, và gọi `audit` cho mọi thay đổi.

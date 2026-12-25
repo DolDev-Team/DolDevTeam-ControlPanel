@@ -166,7 +166,7 @@ const dolShare: TableTemplate = {
       name: 'web_purchases',
       label: 'Đơn mua trên web',
       description: 'Đơn Pro và Premium trả qua PayOS cho bản desktop.',
-      note: 'App tạo đơn và PayOS xác nhận thanh toán. Sửa tay sẽ lệch với tiền đã nhận, nên bảng này chỉ để xem.',
+      note: 'App tạo đơn và PayOS xác nhận thanh toán. Sửa tay sẽ lệch với tiền đã nhận, nên bảng này chỉ để xem. Cần thu hồi một gói đã trả thì bật Sửa dòng cho bảng này ở Khai báo bảng rồi đổi ô Hết hạn; việc đó không hoàn tiền.',
       operations: [],
       orderBy: 'created_at',
       direction: 'desc',
@@ -198,10 +198,12 @@ const dolShare: TableTemplate = {
     {
       id: 'admin-users',
       name: 'admin_users',
-      label: 'Quản trị viên của app',
-      description: 'Người dùng app được trao quyền quản trị ngay trong app.',
-      note: 'Quyền ở đây thuộc về app. Người đăng nhập trang quản trị này nằm ở mục Người vận hành.',
-      deleteNote: 'Người này mất quyền quản trị app. Tài khoản của họ vẫn còn.',
+      label: 'Quản trị viên của bảng quản lý cũ',
+      description:
+        'Danh sách vai trò mà bảng quản lý cũ của Dol Share đã dùng.',
+      note: 'App và máy chủ của app không đọc bảng này, nên thêm hay sửa ở đây không trao quyền gì trong app. Quyền quản trị trong app do biến ADMIN_USERNAME ở Supabase của app và vai trò gắn với tài khoản quyết định. Người đăng nhập trang quản trị này nằm ở mục Người vận hành.',
+      deleteNote:
+        'Chỉ xoá dòng ghi chép này. Tài khoản và quyền của họ trong app không đổi.',
       operations: ['insert', 'update', 'delete'],
       ownerOnly: true,
       orderBy: 'created_at',

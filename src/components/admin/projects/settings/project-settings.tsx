@@ -48,7 +48,12 @@ export interface ProjectSettingsProps {
   keys: ClientKey[]
   connectors: Connector[]
   modules: ModuleOption[]
-  can: { manage: boolean; keys: boolean; connectors: boolean }
+  can: {
+    manage: boolean
+    keys: boolean
+    serverKeys: boolean
+    connectors: boolean
+  }
   isOwner: boolean
   canStoreSecrets: boolean
   actorEmail: string
@@ -109,6 +114,7 @@ export function ProjectSettings({
             keys={keys}
             environments={environments}
             canManage={can.keys}
+            canMakeServerKey={can.serverKeys}
             actorEmail={actorEmail}
           />
         </TabPanel>

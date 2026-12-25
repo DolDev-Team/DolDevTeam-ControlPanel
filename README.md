@@ -26,30 +26,27 @@ Muốn xem đúng bản sẽ lên mạng, gồm cả Content-Security-Policy: ch
 
 1. Sao chép `.env.example` thành `.env` rồi điền theo ghi chú trong đó. Bắt buộc: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `APP_ENCRYPTION_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
 2. Chạy `bun run dev` và mở http://localhost:3000. Thiếu gì thì trang hướng dẫn cài đặt nói rõ việc cần làm tiếp.
-3. Tạo bảng: sao chép SQL trong trang hướng dẫn (hoặc lấy bằng `bun run db sql`), dán vào **SQL Editor** của Supabase rồi bấm **Run**. Chạy lại nhiều lần cũng không sao.
+3. Tạo bảng: chạy `bun run db migrate` nếu đã đặt `SUPABASE_ACCESS_TOKEN`. Không có token thì sao chép SQL trong trang hướng dẫn (hoặc lấy bằng `bun run db sql`), dán vào **SQL Editor** của Supabase rồi bấm **Run**. Chạy lại nhiều lần cũng không sao.
 4. Đăng nhập bằng `ADMIN_EMAIL` và `ADMIN_PASSWORD`. Sau đó xoá `ADMIN_PASSWORD` khỏi môi trường.
 
 Mọi bảng và hàm bắt đầu bằng `cp_`, nên dùng chung một project Supabase với app khác được.
 
 **Giữ `APP_ENCRYPTION_KEY` ở nơi an toàn.** Nó mã hoá bí mật của các kết nối. Mất khoá này là phải nhập lại mọi bí mật.
 
-Trên Vercel, khai báo các biến ở Project Settings > Environment Variables rồi Redeploy.
+Trên Vercel, khai báo các biến ở Project Settings > Environment Variables rồi Redeploy. `SUPABASE_URL` phải có ngay lúc build: Content-Security-Policy được chốt ở bước đó, thiếu thì trình duyệt chặn việc tải tệp lên **Kho tệp**. Đổi địa chỉ này xong cũng phải Redeploy.
 
 ## Quản lý nội dung website
 
-Website của team (repo `DolDevTeam-NextJS-AdminPage`) không còn trang quản trị: mọi chữ, ảnh, dự án và trang pháp lý trên đó sửa ở đây.
+Website của team (repo `DolDevTeam-NextJS-AdminPage`) có trang quản trị riêng ở `<địa chỉ website>/admin`, và đó là nơi sửa **mọi** nội dung của nó: trang chủ, sản phẩm, tin tức, trang tự tạo, thanh thông báo, trang pháp lý, menu, chữ nhỏ, thương hiệu và SEO.
 
-Làm một lần:
+Hai trang quản trị dùng chung một cơ sở dữ liệu Supabase, chung người vận hành và vai trò. Ở đây, module **Nội dung website** mở được sáu mục trong số đó (Trang chủ, Dự án, Thương hiệu và SEO, Portfolio, Liên hệ, Nhà phát triển) và sửa đúng những tài liệu mà `/admin` của website sửa. Ô hay mục nào module này chưa biết thì được giữ nguyên khi lưu, xuất bản và khôi phục.
 
-1. Tạo một project cho website, chọn nền tảng **Web**.
-2. Trong **Cài đặt project > Module**, bật **Nội dung website**.
-3. Mở **Nội dung website**, chọn đúng môi trường website đang chạy (thường là Production), rồi mở **Kết nối website** và nhập địa chỉ website.
-4. Dán hai dòng `CONTENT_URL` và `CONTENT_SECRET` vào biến môi trường của website, rồi triển khai lại website. `CONTENT_SECRET` chỉ hiện một lần; mất thì bấm **Tạo khoá mới**.
-5. Bấm **Kiểm tra**. Dòng "Website đang đọc đúng nội dung từ đây" là xong.
+Website đọc thẳng cơ sở dữ liệu, nên xuất bản ở đâu nó cũng nhận. Muốn website đổi ngay khi xuất bản từ đây thay vì sau tối đa 10 phút, làm một lần:
 
-Từ đó, sửa rồi **Lưu nháp** chưa ai thấy gì, **Xem trước** mở website thật với bản nháp, và **Xuất bản** thì website đổi ngay. Mọi lần xuất bản nằm trong **Lịch sử** và khôi phục được.
+1. Mở **Nội dung website**, chọn môi trường website đang chạy (thường là Production), rồi mở **Kết nối website** và nhập địa chỉ website.
+2. Dán dòng `CONTENT_SECRET` vào biến môi trường của website, rồi triển khai lại website. Khoá chỉ hiện một lần; mất thì bấm **Tạo khoá mới**.
 
-Thêm một dự án mới của team là việc làm ở mục **Dự án**: dự án có ngay trang riêng, trang chính sách, điều khoản, xoá tài khoản và chỗ trong sitemap. Từ lúc dự án đã phát hành, hoặc đã bật **Giữ trang pháp lý khi ẩn dự án**, đường dẫn của nó không đổi và không xoá được nữa, vì cửa hàng ứng dụng giữ địa chỉ trang pháp lý. Vẫn ẩn được.
+Module này chỉ dành cho website của Dol Dev Team. Website của dự án khác dùng **Cấu hình riêng**, **Thông báo trong app** và **Kho tệp**.
 
 ## Quản lý một app dùng Supabase
 
@@ -57,12 +54,16 @@ Thêm một dự án mới của team là việc làm ở mục **Dự án**: d�
 
 Làm một lần cho mỗi app:
 
+**Cách nhanh:** ở **Thêm project**, chọn mẫu **App di động** (hoặc loại phù hợp) rồi nối Supabase ngay trong bước cuối. Trang quản trị tự lưu kết nối, đọc danh sách bảng và mở chúng ở chế độ chỉ xem. Project đã có thì dùng **Cài đặt project > Kết nối > Nối Supabase tự động**. Chọn được project từ tài khoản khi đã lưu access token ở trang **Hệ thống**; chưa có thì dán Project URL và Secret key.
+
+Làm từng bước, hoặc khi cần nhiều hơn chế độ chỉ xem:
+
 1. Tạo project cho app, chọn các nền tảng của nó.
 2. Trong **Cài đặt project > Module**, bật **Người dùng app**, **Dữ liệu app** và **Cấu hình riêng** (cái nào cần).
 3. Trong **Cài đặt project > Kết nối**, thêm kết nối **Supabase của app**: Project URL và Secret key lấy ở Supabase > Settings > API Keys. Chọn đúng môi trường: kết nối để cho mọi môi trường thì Staging cũng sửa được dữ liệu thật. Bấm **Kiểm tra**.
 4. **Dữ liệu app > Khai báo bảng > Lấy khai báo:** chọn **Mẫu Dol Share**, hoặc **Đọc từ Supabase của app** rồi chọn bảng. Xem lại, rồi **Xuất bản**. Bảng đọc từ Supabase bắt đầu ở chế độ chỉ xem.
 5. **Cấu hình riêng > Khai báo cấu hình > Lấy khai báo:** với Dol Share, mẫu có sẵn **Hạn mức gói**. **Xuất bản**.
-6. Mở **Người dùng app**. Nếu trang báo thiếu hàm hỗ trợ, sao chép đoạn SQL ở đó và chạy một lần trong SQL Editor của app. Dol Share đã có sẵn.
+6. Mở **Người dùng app**. Nếu trang báo thiếu hàm hỗ trợ, bấm **Cài đặt tự động**, hoặc sao chép đoạn SQL ở đó và chạy một lần trong SQL Editor của app. Dol Share đã có sẵn.
 
 Khai báo nằm riêng ở từng môi trường. **Sao chép khai báo** ở Staging rồi **Dán khai báo** ở Production để dùng lại.
 
@@ -70,6 +71,9 @@ Khai báo nằm riêng ở từng môi trường. **Sao chép khai báo** ở St
 |---|---|
 | Tìm, tạo, sửa, khoá, xoá người dùng app, thu hồi phiên | **Người dùng app**. Trang của từng người có cả dòng của họ ở các bảng đã khai báo |
 | Xem và sửa bảng của app | **Dữ liệu app** |
+| Tạo bảng mới cho app | **Dữ liệu app > Tạo bảng** |
+| Bảo trì, bắt buộc cập nhật, cờ tính năng, thông báo | **Điều khiển app**, **Cờ tính năng**, **Thông báo trong app**. App chỉ nghe theo khi đã gắn mã ở trang **Tích hợp** |
+| Token, mật khẩu ký app, biến của máy build | **Biến môi trường** |
 | Đổi hạn mức gói | **Cấu hình riêng > Hạn mức gói**, rồi **Xem lại và xuất bản**. Mỗi lần là một phiên bản mới trong `entitlement_configs` |
 | Xem việc đã làm | **Nhật ký** ở thanh bên. Nhật ký cũ trong app là bảng **Nhật ký quản trị của app** |
 | Bật đăng nhập Apple, gia hạn client secret | **Người dùng app > Sign in with Apple**. Bấm **Đã tạo lại secret** để được nhắc trước khi hết hạn |
@@ -92,8 +96,9 @@ Mỗi lần xuất bản ghi một tệp JSON lên Supabase Storage, và app ho�
 |---|---|
 | `cp-config` | `v1/<khoá công khai>.json`: mọi thứ đang xuất bản của một môi trường. `preview/…`: bản nháp gần nhất được xem trước |
 | `cp-media` | Ảnh tải lên, theo thư mục của từng project |
+| `cp-files` | Bộ cài và tài liệu của module **Kho tệp** |
 
-Trang quản trị tự tạo hai bucket này ở lần đầu cần tới, không phải làm gì trên Supabase. Cả hai đều công khai, nên **đừng đặt bí mật vào bất kỳ ô nào của một module**. Thu hồi một khoá công khai là xoá tệp của nó: app còn dùng khoá đó sẽ không đọc được nữa.
+Trang quản trị tự tạo các bucket này ở lần đầu cần tới, không phải làm gì trên Supabase. Tất cả đều công khai, nên **đừng đặt bí mật vào bất kỳ ô nào của một module**. Thu hồi một khoá công khai là xoá tệp của nó: app còn dùng khoá đó sẽ không đọc được nữa.
 
 Nếu bản đã xuất bản chưa tới được tệp, trang của module hiện một dòng báo cùng nút **Gửi lại**.
 
@@ -107,6 +112,7 @@ Nếu bản đã xuất bản chưa tới được tệp, trang của module hi�
 | `bun test` | Test, dùng Postgres thật chạy trong bộ nhớ |
 | `bun run lint`, `bun run type-check`, `bun run format` | Kiểm tra và định dạng mã |
 | `bun run db sql` | In SQL để dán vào Supabase |
+| `bun run db migrate` | Chạy SQL đó, bằng `SUPABASE_ACCESS_TOKEN` trong `.env` |
 | `bun run db status` | Cấu hình đã đủ chưa, cấu trúc dữ liệu đã mới nhất chưa |
 | `bun run db reset-password <email>` | Tạo mật khẩu dùng một lần khi chủ sở hữu quên mật khẩu |
 

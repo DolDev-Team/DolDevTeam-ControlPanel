@@ -1,6 +1,7 @@
 'use client'
 
 import { MoreHorizontal, Plus } from 'lucide-react'
+import { useWatch } from 'react-hook-form'
 import { CopyBlock } from '~/components/admin/setup/copy-block'
 import {
   adminFetch,
@@ -12,6 +13,7 @@ import {
   FormSection,
   IconButton,
   Menu,
+  PasswordField,
   RelativeTime,
   SelectField,
   TextField,
@@ -39,18 +41,64 @@ type Action =
   | { kind: 'show'; issued: IssuedKey }
   | { kind: 'revoke'; row: ClientKey }
 
+/** What a new key is for. One for a server reads every variable, so it asks for more */
+function KindFields({
+  canMakeServerKey,
+  actorEmail,
+}: {
+  canMakeServerKey: boolean
+  actorEmail: string
+}) {
+  const kind: unknown = useWatch({ name: 'kind' })
+  return (
+    <>
+      <SelectField
+        name='kind'
+        label='Loại'
+        help={
+          canMakeServerKey
+            ? 'Khoá máy chủ chỉ hiện một lần ngay sau khi tạo.'
+            : 'Khoá máy chủ đọc được mọi biến môi trường, nên cần thêm quyền sửa biến môi trường.'
+        }
+        options={[
+          { value: 'public', label: 'Công khai: đặt trong app' },
+          ...(canMakeServerKey
+            ? [
+                {
+                  value: 'server',
+                  label: 'Máy chủ: chỉ đặt trên server của bạn',
+                },
+              ]
+            : []),
+        ]}
+      />
+      {kind === 'server' && (
+        <PasswordField
+          name='currentPassword'
+          label='Mật khẩu của bạn'
+          help='Ai có khoá này đọc được mọi biến của môi trường đã chọn, kể cả giá trị bí mật.'
+          autoComplete='current-password'
+          username={actorEmail}
+        />
+      )}
+    </>
+  )
+}
+
 /** Keys an app or its server presents to say which project and environment it is */
 export function KeysTab({
   slug,
   keys,
   environments,
   canManage,
+  canMakeServerKey,
   actorEmail,
 }: {
   slug: string
   keys: ClientKey[]
   environments: Environment[]
   canManage: boolean
+  canMakeServerKey: boolean
   actorEmail: string
 }) {
   const action = useDialogState<Action>()
@@ -175,6 +223,7 @@ export function KeysTab({
             name: '',
             environmentId: environments[0]?.id ?? '',
             kind: 'public' as ClientKeyKind,
+            currentPassword: '',
           }}
           savedToast={null}
           run={(value) =>
@@ -198,17 +247,9 @@ export function KeysTab({
               label: name,
             }))}
           />
-          <SelectField
-            name='kind'
-            label='Loại'
-            help='Khoá máy chủ chỉ hiện một lần ngay sau khi tạo.'
-            options={[
-              { value: 'public', label: 'Công khai: đặt trong app' },
-              {
-                value: 'server',
-                label: 'Máy chủ: chỉ đặt trên server của bạn',
-              },
-            ]}
+          <KindFields
+            canMakeServerKey={canMakeServerKey}
+            actorEmail={actorEmail}
           />
         </FormDialog>
       )}

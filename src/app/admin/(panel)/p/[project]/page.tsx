@@ -1,51 +1,25 @@
-import { ExternalLink, Lock } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import Link from 'next/link'
-import { DocumentStatus } from '~/components/admin/projects/document-status'
 import { ExpiryBadge } from '~/components/admin/projects/expiry-badge'
 import { Notices } from '~/components/admin/projects/notices'
+import { EnvironmentStatus } from '~/components/admin/projects/overview/environment-status'
+import { ModuleList } from '~/components/admin/projects/overview/module-list'
+import { SetupChecklist } from '~/components/admin/projects/overview/setup-checklist'
 import { ProjectIcon } from '~/components/admin/projects/project-icon'
-import {
-  moduleHref,
-  projectHref,
-  settingsHref,
-} from '~/components/admin/shell/nav'
+import { projectHref, settingsHref } from '~/components/admin/shell/nav'
 import { Badge } from '~/components/admin/ui/badge'
 import { FormSection } from '~/components/admin/ui/field'
 import { PageHeader } from '~/components/admin/ui/page-header'
 import { can } from '~/lib/permissions'
 import { PLATFORM_LABELS } from '~/lib/platforms'
-import { findDocument } from '~/modules/registry'
 import { requireProject } from '~/server/auth/guard'
 import { expiryNotices } from '~/server/notices'
-import { readableModules } from '~/server/panel-data'
-import { listConnectors } from '~/server/repositories/connectors'
-import { listDocuments } from '~/server/repositories/documents'
+import { loadProjectOverview } from '~/server/overview'
 
 export const metadata = { title: 'Tổng quan project' }
 
 interface Props {
   params: Promise<{ project: string }>
-}
-
-function EnvironmentName({
-  name,
-  isProtected,
-}: {
-  name: string
-  isProtected: boolean
-}) {
-  return (
-    <span className='flex items-center gap-1.5 text-[14px] font-medium leading-5'>
-      {isProtected && (
-        <Lock
-          aria-label='Được bảo vệ'
-          className='h-3.5 w-3.5 text-[color:var(--warn)]'
-          strokeWidth={1.75}
-        />
-      )}
-      {name}
-    </span>
-  )
 }
 
 /** What each environment runs, and what the project is made of */
@@ -55,11 +29,12 @@ export default async function ProjectOverviewPage({ params }: Props) {
     slug,
     path: projectHref(slug),
   })
-  const [documents, connectors] = await Promise.all([
-    listDocuments(db, findDocument, project.id),
-    listConnectors(db, project.id),
-  ])
-  const modules = readableModules(admin, project)
+  const overview = await loadProjectOverview(db, admin, {
+    project,
+    platforms,
+    environments,
+  })
+  const { modules, documents, connectors } = overview
   const canManage = can(admin.access, 'project.manage', {
     projectId: project.id,
   })
@@ -83,8 +58,20 @@ export default async function ProjectOverviewPage({ params }: Props) {
       />
       <Notices items={expiryNotices(connectors, [project])} />
       <div>
-        {modules.length === 0 && (
-          <FormSection title='Module'>
+        <FormSection title='Môi trường'>
+          <ul className='divide-y divide-border'>
+            {overview.environments.map((row) => (
+              <EnvironmentStatus
+                key={row.environment.id}
+                project={project}
+                overview={row}
+              />
+            ))}
+          </ul>
+        </FormSection>
+        <SetupChecklist steps={overview.setup} />
+        <FormSection title='Module'>
+          {modules.length === 0 ? (
             <p className='adm-help'>
               {project.modules.length === 0
                 ? 'Project này chưa bật module nào.'
@@ -98,79 +85,15 @@ export default async function ProjectOverviewPage({ params }: Props) {
                 </Link>
               )}
             </p>
-          </FormSection>
-        )}
-        {modules.map((module) => (
-          <FormSection
-            key={module.id}
-            title={module.name}
-            description={module.description}
-          >
-            {module.documents.length === 0 && (
-              <ul className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
-                {environments.map((environment) => (
-                  <li key={environment.id}>
-                    <Link
-                      href={moduleHref(
-                        project.slug,
-                        module.id,
-                        environment.key
-                      )}
-                      className='adm-tile'
-                    >
-                      <EnvironmentName
-                        name={environment.name}
-                        isProtected={environment.isProtected}
-                      />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {module.documents.map(({ key, label }) => (
-              <div key={key} className='grid gap-2'>
-                {module.documents.length > 1 && (
-                  <h3 className='text-[14px] font-medium leading-5'>{label}</h3>
-                )}
-                <ul className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
-                  {environments.map((environment) => (
-                    <li key={environment.id}>
-                      <Link
-                        href={
-                          module.documents.length > 1
-                            ? moduleHref(
-                                project.slug,
-                                `${module.id}/${key}`,
-                                environment.key
-                              )
-                            : moduleHref(
-                                project.slug,
-                                module.id,
-                                environment.key
-                              )
-                        }
-                        className='adm-tile'
-                      >
-                        <EnvironmentName
-                          name={environment.name}
-                          isProtected={environment.isProtected}
-                        />
-                        <DocumentStatus
-                          summary={documents.find(
-                            (row) =>
-                              row.environmentId === environment.id &&
-                              row.module === module.id &&
-                              row.key === key
-                          )}
-                        />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </FormSection>
-        ))}
+          ) : (
+            <ModuleList
+              slug={project.slug}
+              modules={modules}
+              environments={environments}
+              documents={documents}
+            />
+          )}
+        </FormSection>
 
         <FormSection
           title='Nền tảng'

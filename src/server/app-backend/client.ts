@@ -1,5 +1,10 @@
 import 'server-only'
-import { isWrongSupabaseKey, looksLikeJwt, parseSupabaseUrl } from '../env'
+import {
+  getServerEnv,
+  isWrongSupabaseKey,
+  looksLikeJwt,
+  parseSupabaseUrl,
+} from '../env'
 
 /**
  * Requests to the Supabase project of an app, not the panel's own: its Data API and its
@@ -14,6 +19,7 @@ export type AppBackendCode =
   | 'not_configured'
   | 'secret_unreadable'
   | 'bad_connection'
+  | 'panel_database'
   | 'connection'
   | 'auth'
   | 'permission'
@@ -43,6 +49,10 @@ const ERRORS: Record<AppBackendCode, [status: number, message: string]> = {
   bad_connection: [
     409,
     'Kết nối Supabase đang giữ địa chỉ không đúng hoặc khoá công khai. Hãy sửa ở Kết nối',
+  ],
+  panel_database: [
+    409,
+    'Địa chỉ này là Supabase của chính trang quản trị, không phải của một app',
   ],
   connection: [
     503,
@@ -108,14 +118,28 @@ export interface AppBackend {
   key: string
 }
 
-/** A connection ready to use, or an error that says which part is wrong */
-export function appBackend(url: string, key: string): AppBackend {
-  if (isWrongSupabaseKey(key)) throw new AppBackendError('bad_connection')
+/** The origin of an address, or null for one that cannot be used */
+function originOf(url: string): string | null {
   try {
-    return { url: parseSupabaseUrl(url), key }
+    return parseSupabaseUrl(url)
   } catch {
+    return null
+  }
+}
+
+/**
+ * A connection ready to use, or an error that says which part is wrong. The panel's own
+ * database is never one: whoever edits its tables could make themselves its owner.
+ */
+export function appBackend(url: string, key: string): AppBackend {
+  const origin = originOf(url)
+  if (!origin || isWrongSupabaseKey(key)) {
     throw new AppBackendError('bad_connection')
   }
+  if (origin === originOf(getServerEnv().SUPABASE_URL ?? '')) {
+    throw new AppBackendError('panel_database')
+  }
+  return { url: origin, key }
 }
 
 const BY_CODE: Record<string, AppBackendCode> = {
@@ -225,4 +249,11 @@ export async function appFunction(
     body: args,
   })
   return data
+}
+
+/** Fails unless the key is a Secret key of the project at this address */
+export async function checkAppKey(backend: AppBackend): Promise<void> {
+  await appFetch(backend, '/auth/v1/admin/users', {
+    query: { page: '1', per_page: '1' },
+  })
 }

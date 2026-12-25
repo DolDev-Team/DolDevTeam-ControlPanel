@@ -77,7 +77,7 @@ const dolShare: ConfigTemplate = {
         {
           key: 'maxActiveDevices',
           label: 'Ghép cặp tối đa',
-          help: 'Số thiết bị khác nhau được ghép trong cửa sổ thời gian bên dưới.',
+          help: 'Số thiết bị khác nhau được ghép trong 24 giờ. Bản app hiện tại tự chặn ở 3 (Free) và 15 (Pro): hạ số này có tác dụng khi app có mạng, còn tăng thì phải chờ bản app mới.',
           kind: 'integer',
           unit: 'thiết bị',
           min: '1',
@@ -87,7 +87,7 @@ const dolShare: ConfigTemplate = {
         {
           key: 'activeWindowMs',
           label: 'Cửa sổ thời gian',
-          help: 'Một thiết bị đã ghép được tính trong bao lâu.',
+          help: 'Một thiết bị đã ghép được tính trong bao lâu. Máy chủ của app đang cố định 24 giờ, nên đổi ô này chưa có tác dụng.',
           kind: 'number',
           unit: 'giờ',
           scale: String(HOUR_MS),

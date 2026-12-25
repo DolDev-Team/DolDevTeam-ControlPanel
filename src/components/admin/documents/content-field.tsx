@@ -35,6 +35,7 @@ import type {
   SelectContent,
   TextContent,
 } from '~/lib/content-fields'
+import { DateTimeInput } from './config-field'
 
 export interface ContentScopeValue {
   /** The fields at the top of the document, where references find their list */
@@ -78,6 +79,21 @@ function TextInput({ field, name, labelHidden }: InputProps<TextContent>) {
       />
     )
   }
+  if (field.format === 'datetime') {
+    return (
+      <Narrow>
+        <Field
+          label={field.label}
+          labelHidden={labelHidden}
+          help={reason ?? field.help}
+          error={error}
+          required={field.required}
+        >
+          <DateTimeInput name={name} empty='' disabled={Boolean(reason)} />
+        </Field>
+      </Narrow>
+    )
+  }
   return (
     <Narrow>
       <Field
@@ -92,6 +108,8 @@ function TextInput({ field, name, labelHidden }: InputProps<TextContent>) {
           inputMode={
             field.format === 'email' || field.format === 'url'
               ? field.format
+              : field.format === 'percentage'
+              ? 'numeric'
               : undefined
           }
           placeholder={field.placeholder}

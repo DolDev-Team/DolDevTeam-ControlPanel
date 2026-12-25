@@ -45,6 +45,7 @@ export const ENV_CONTRACT_NAMES = [
   'SUPABASE_URL',
   'SUPABASE_SECRET_KEY',
   'SUPABASE_SERVICE_ROLE_KEY',
+  'SUPABASE_ACCESS_TOKEN',
   'APP_ENCRYPTION_KEY',
   'ADMIN_EMAIL',
   'ADMIN_PASSWORD',
@@ -395,6 +396,16 @@ export function isProxyTrusted(env: ServerEnv = process.env): boolean {
 /** The bearer token of scheduled tasks, or null when not configured */
 export function getCronSecret(env: ServerEnv = process.env): string | null {
   return readVar(env, 'CRON_SECRET') ?? null
+}
+
+/**
+ * The Supabase access token that lets the panel run its own SQL, or null. One saved on
+ * the System page is used when this is not set.
+ */
+export function getSupabaseAccessToken(
+  env: ServerEnv = process.env
+): string | null {
+  return readVar(env, 'SUPABASE_ACCESS_TOKEN') ?? null
 }
 
 /** True when running on Vercel */

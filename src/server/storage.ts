@@ -1,9 +1,10 @@
 import 'server-only'
+import { FILE_CONTENT_TYPES } from '~/lib/files'
 import { resolveBaseFetch } from './db/supabase'
 import { getServerEnv, getSupabaseConnection } from './env'
 
 /**
- * Supabase Storage, as far as the panel uses it: two public buckets it makes itself.
+ * Supabase Storage, as far as the panel uses it: public buckets it makes itself.
  * Raw fetch with the Secret key, like the database next to it.
  */
 
@@ -14,6 +15,8 @@ const LIST_PAGE = 100
 export const CONFIG_BUCKET = 'cp-config'
 /** Images people upload here */
 export const MEDIA_BUCKET = 'cp-media'
+/** Installers and other files a project hands out */
+export const FILES_BUCKET = 'cp-files'
 
 export const IMAGE_TYPES = [
   'image/png',
@@ -26,13 +29,16 @@ export const IMAGE_TYPES = [
 
 const MEDIA_FILE_LIMIT = 5_000_000
 
-/** Both are public: their files exist to be read by people who never sign in */
+/** All are public: their files exist to be read by people who never sign in */
 const BUCKETS: Record<string, object> = {
   [CONFIG_BUCKET]: { allowed_mime_types: ['application/json'] },
   [MEDIA_BUCKET]: {
     allowed_mime_types: IMAGE_TYPES,
     file_size_limit: MEDIA_FILE_LIMIT,
   },
+  // No size of its own: Supabase refuses to make a bucket that allows more than the
+  // plan does, and without one the plan's limit is what counts
+  [FILES_BUCKET]: { allowed_mime_types: FILE_CONTENT_TYPES },
 }
 
 export type StorageErrorCode =
@@ -159,6 +165,40 @@ async function createBucket(bucket: string): Promise<void> {
   }
 }
 
+/** Makes the bucket unless it is there, for work that would not notice it missing */
+async function ensureBucket(bucket: string): Promise<void> {
+  try {
+    await request(`bucket/${bucket}`, { method: 'GET' })
+  } catch (error) {
+    if (!isStorageError(error) || error.code !== 'not_found') throw error
+    await createBucket(bucket)
+  }
+}
+
+/**
+ * An address where whoever holds it can put one new file, without any key, for the next
+ * two hours. It never replaces a file that is there already.
+ */
+export async function signUpload(
+  bucket: string,
+  path: string
+): Promise<string> {
+  await ensureBucket(bucket)
+  const target = `object/upload/sign/${bucket}/${encodePath(path)}`
+  const response = await requestJson(target, 'POST', {})
+  let token: string | null = null
+  try {
+    const { url } = (await response.json()) as { url?: unknown }
+    token = new URL(String(url), connection().url).searchParams.get('token')
+  } catch {
+    // Not an answer of Storage: said below
+  }
+  if (!token) throw new StorageError('connection')
+  return `${connection().url}/storage/v1/${target}?${new URLSearchParams({
+    token,
+  })}`
+}
+
 export interface UploadOptions {
   contentType: string
   /** How long browsers and the CDN may keep a copy */
@@ -231,12 +271,16 @@ export interface StoredObject {
   createdAt: string
 }
 
-/** Every file in one folder, newest first */
-export async function listObjects(
+interface FolderEntry extends StoredObject {
+  isFolder: boolean
+}
+
+/** What one folder holds, newest first, the folders in it included */
+async function listFolder(
   bucket: string,
   folder: string
-): Promise<StoredObject[]> {
-  const found: StoredObject[] = []
+): Promise<FolderEntry[]> {
+  const found: FolderEntry[] = []
   for (;;) {
     let page: unknown
     try {
@@ -262,9 +306,64 @@ export async function listObjects(
         size: Number(row.metadata?.size ?? 0),
         contentType: String(row.metadata?.mimetype ?? ''),
         createdAt: typeof row.created_at === 'string' ? row.created_at : '',
+        // Only a file has any
+        isFolder: !row.metadata,
       })
     }
-    // A folder has no metadata; this one has none inside it
-    if (page.length < LIST_PAGE) return found.filter(({ size }) => size > 0)
+    if (page.length < LIST_PAGE) return found
+  }
+}
+
+/** Every file in one folder, newest first */
+export async function listObjects(
+  bucket: string,
+  folder: string
+): Promise<StoredObject[]> {
+  const entries = await listFolder(bucket, folder)
+  return entries.flatMap(({ isFolder, ...file }) =>
+    isFolder || file.size === 0 ? [] : [file]
+  )
+}
+
+/** What Storage really holds at a path, or null when there is nothing */
+export async function findObject(
+  bucket: string,
+  path: string
+): Promise<StoredObject | null> {
+  const slash = path.lastIndexOf('/')
+  const files = await listObjects(bucket, path.slice(0, slash))
+  return files.find(({ name }) => name === path.slice(slash + 1)) ?? null
+}
+
+/** How many folders are read at once, and how many files go in one request */
+const FOLDERS_AT_ONCE = 8
+const DELETE_AT_ONCE = 100
+
+/** Removes a folder with everything in it and in the folders right below */
+export async function deleteFolder(
+  bucket: string,
+  folder: string
+): Promise<void> {
+  const entries = await listFolder(bucket, folder)
+  const paths = entries.flatMap(({ isFolder, name }) =>
+    isFolder ? [] : [`${folder}/${name}`]
+  )
+  const inside = entries.flatMap(({ isFolder, name }) =>
+    isFolder ? [`${folder}/${name}`] : []
+  )
+  for (let start = 0; start < inside.length; start += FOLDERS_AT_ONCE) {
+    const lists = await Promise.all(
+      inside
+        .slice(start, start + FOLDERS_AT_ONCE)
+        .map(async (path) =>
+          (
+            await listFolder(bucket, path)
+          ).flatMap(({ isFolder, name }) => (isFolder ? [] : `${path}/${name}`))
+        )
+    )
+    paths.push(...lists.flat())
+  }
+  for (let start = 0; start < paths.length; start += DELETE_AT_ONCE) {
+    await deleteObjects(bucket, paths.slice(start, start + DELETE_AT_ONCE))
   }
 }

@@ -1,22 +1,13 @@
 import Link from 'next/link'
 import { projectHref } from '~/components/admin/shell/nav'
-import { Badge } from '~/components/admin/ui/badge'
 import { PLATFORM_LABELS } from '~/lib/platforms'
-import type { Platform } from '~/lib/platforms'
-import type { Project } from '~/server/repositories/projects'
-import { ProjectIcon } from './project-icon'
+import type { ProjectOverview } from '~/server/overview'
+import { ProjectIcon } from '../project-icon'
+import { AlertBadges } from './alert-badges'
 
-/** One project on the first page. The whole card is the link */
-export function ProjectCard({
-  project,
-  platforms,
-  drafts,
-}: {
-  project: Project
-  platforms: Platform[]
-  /** How many documents have a draft that apps do not have yet */
-  drafts: number
-}) {
+/** One project on the first page, with what needs attention. The card is the link */
+export function OverviewCard({ overview }: { overview: ProjectOverview }) {
+  const { project, platforms, alerts } = overview
   return (
     <Link
       href={projectHref(project.slug)}
@@ -30,7 +21,7 @@ export function ProjectCard({
           </span>
           <span className='block truncate text-[13px] leading-5 text-muted-foreground'>
             {platforms
-              .map((platform) => PLATFORM_LABELS[platform])
+              .map(({ platform }) => PLATFORM_LABELS[platform])
               .join(', ') || project.slug}
           </span>
         </span>
@@ -40,11 +31,7 @@ export function ProjectCard({
           {project.description}
         </span>
       )}
-      {drafts > 0 && (
-        <span>
-          <Badge tone='warning'>{drafts} bản nháp chưa xuất bản</Badge>
-        </span>
-      )}
+      <AlertBadges alerts={alerts} />
     </Link>
   )
 }

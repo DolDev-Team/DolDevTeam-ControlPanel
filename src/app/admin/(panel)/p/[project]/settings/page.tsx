@@ -2,6 +2,7 @@ import { ProjectSettings } from '~/components/admin/projects/settings/project-se
 import { settingsHref } from '~/components/admin/shell/nav'
 import { can } from '~/lib/permissions'
 import { MODULES } from '~/modules/registry'
+import { variables } from '~/modules/variables/manifest'
 import { requireProject } from '~/server/auth/guard'
 import { listClientKeys } from '~/server/repositories/client-keys'
 import { listConnectors } from '~/server/repositories/connectors'
@@ -41,6 +42,10 @@ export default async function ProjectSettingsPage({ params }: Props) {
       can={{
         manage: may('project.manage'),
         keys: may('keys.manage'),
+        serverKeys: can(admin.access, `${variables.id}.data`, {
+          projectId: project.id,
+          layer: 'base',
+        }),
         connectors: may('connectors.manage'),
       }}
       isOwner={admin.isOwner}

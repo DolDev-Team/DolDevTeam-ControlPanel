@@ -8,7 +8,7 @@ import type {
   SiteReport,
 } from '~/lib/delivery'
 import { stableJson } from '~/lib/objects'
-import { findDocument } from '~/modules/registry'
+import { findDocument, findModule } from '~/modules/registry'
 import type { DocumentDef } from '~/modules/types'
 import type { Database } from './db/types'
 import { getServerEnv, getSupabaseConnection } from './env'
@@ -19,7 +19,9 @@ import type { Environment, Project } from './repositories/projects'
 import { refreshSite, signPreviewToken, siteOrigin } from './sites'
 import {
   CONFIG_BUCKET,
+  FILES_BUCKET,
   MEDIA_BUCKET,
+  deleteFolder,
   deleteObjects,
   listObjects,
   publicUrl,
@@ -70,6 +72,18 @@ async function publicKeys(
   )
 }
 
+/**
+ * Whether a module may have published documents this panel does not declare, such as the
+ * news the website's own admin edits. Only where every one it does declare is public:
+ * elsewhere nobody could say whether an unknown one is meant for a public file.
+ */
+function mayHaveOthers(moduleId: string): boolean {
+  const documents = (findModule(moduleId)?.documents ?? []) as DocumentDef[]
+  return (
+    documents.length > 0 && documents.every(({ isInternal }) => !isInternal)
+  )
+}
+
 async function readDocuments(
   db: Database,
   environment: Place,
@@ -82,7 +96,13 @@ async function readDocuments(
     number,
     publishedAt,
     value,
-  } of await listLiveDocuments(db, findDocument, environment.id, which)) {
+  } of await listLiveDocuments(
+    db,
+    findDocument,
+    environment.id,
+    which,
+    mayHaveOthers
+  )) {
     documents[module] ??= {}
     documents[module][key] = { number, publishedAt, value }
   }
@@ -173,14 +193,13 @@ export async function deliver(
 ): Promise<DeliveryReport> {
   const problem = await storeFiles(db, project, environment)
   let sites: SiteReport[] = []
-  // A website told to look again would find the old file
-  if (problem === null) {
-    try {
-      sites = await refreshSites(db, project, environment)
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.warn(`Websites not told: ${(error as Error)?.name}`)
-    }
+  // Also without the file: a website that reads the database has the release already.
+  // One that reads the file finds the old one, and is told again when it is sent again
+  try {
+    sites = await refreshSites(db, project, environment)
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.warn(`Websites not told: ${(error as Error)?.name}`)
   }
   return { stored: problem === null, problem, sites }
 }
@@ -297,6 +316,8 @@ export async function removeProjectFiles(
       images.map(({ name }) => `${project.slug}/${name}`)
     )
   })
+  // Also uploads that were never finished, which no row knows of
+  await quietly(() => deleteFolder(FILES_BUCKET, project.slug))
 }
 
 export interface PreviewLink {

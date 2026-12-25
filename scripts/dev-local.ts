@@ -75,6 +75,8 @@ const next = spawn(
       ADMIN_PASSWORD: login.password,
       // Set and empty, so nothing from .env takes their place
       SUPABASE_SERVICE_ROLE_KEY: '',
+      // The Management API acts on a whole real account: never from a local run
+      SUPABASE_ACCESS_TOKEN: '',
       ADMIN_SESSION_SECRET: '',
     },
   }
