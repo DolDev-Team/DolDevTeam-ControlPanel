@@ -118,7 +118,10 @@ export default async function ProjectOverviewPage({ params }: Props) {
                       )}
                       className='adm-tile'
                     >
-                      <EnvironmentName {...environment} />
+                      <EnvironmentName
+                        name={environment.name}
+                        isProtected={environment.isProtected}
+                      />
                     </Link>
                   </li>
                 ))}
@@ -148,7 +151,10 @@ export default async function ProjectOverviewPage({ params }: Props) {
                         }
                         className='adm-tile'
                       >
-                        <EnvironmentName {...environment} />
+                        <EnvironmentName
+                          name={environment.name}
+                          isProtected={environment.isProtected}
+                        />
                         <DocumentStatus
                           summary={documents.find(
                             (row) =>
